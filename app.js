@@ -40,7 +40,7 @@ const notaDe = (id, k) => limpaNota((notas[id] || {})[k]);
 const poeNota = (k, t) => { const n = notas[myId] || (notas[myId] = {}); if (t) n[k] = t; else delete n[k] };
 const rotulo = k => { const d = new Date(k+'T00:00'); return DIAS[(d.getDay()+6)%7].toLowerCase()+', '+fmt(d) };
 
-// O teu motivo num dia em que estás Ocupado: campo aberto, ou texto com "editar"/"acrescentar motivo"
+// O teu motivo num dia em que estás Ocupado: o campo, só quando está aberto (fechado, o motivo lê-se na tua etiqueta)
 function motivoHtml(k){
   if (!temNota || mine()[k] !== 'n') return '';
   const nota = notaDe(myId, k);
@@ -49,13 +49,19 @@ function motivoHtml(k){
     <input type="text" class="nota-in" id="nota-${k}" data-k="${k}" maxlength="40" value="${esc(nota)}" placeholder="ex.: exame"
       aria-describedby="vis-${k}" enterkeyhint="done" autocomplete="off">
     <small id="vis-${k}">Visível para todo o grupo.</small></div>`;
-  return `<div class="motivo">${nota ? `<span>Motivo: <b>${esc(nota)}</b></span>` : ''}
-    <button type="button" class="linkbtn mini" data-nota="${k}" aria-label="${nota ? 'Editar o teu motivo' : 'Acrescentar motivo'} de ${rotulo(k)}">${nota ? 'editar' : 'acrescentar motivo'}</button></div>`;
+  return '<div class="motivo" hidden></div>';   // lugar guardado para o campo abrir sem refazer o dia
+}
+// Lápis pequeno no canto do teu Ocupado: acrescentar ou editar o motivo (cheio = já tem motivo)
+function notaBtnHtml(k){
+  if (!temNota || mine()[k] !== 'n' || notaAberta === k) return '';
+  const nota = notaDe(myId, k);
+  return `<button type="button" class="nota-btn${nota ? ' tem' : ''}" data-nota="${k}" aria-label="${nota ? 'Editar o teu motivo' : 'Acrescentar motivo'} de ${rotulo(k)}">`
+    + '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"/></svg></button>';
 }
 // Etiqueta de quem respondeu; no Ocupado, o motivo fica à vista ("Rui · exame"), sem depender de hover
 function chipHtml(a, k){
   const nota = a.v === 'n' ? notaDe(a.id, k) : '';
-  return `<span class="chip ${a.v}${nota ? ' com-nota' : ''}" data-id="${a.id}" title="${LABEL[a.v]}"><span class="nm">${esc(nameOf(a.id))}</span>`
+  return `<span class="chip ${a.v}${nota ? ' com-nota' : ''}${a.id === myId ? ' meu' : ''}" data-id="${a.id}" title="${LABEL[a.v]}"><span class="nm">${esc(nameOf(a.id))}</span>`
     + (a.v === 'm' ? '<span aria-hidden="true">?</span>' : '')
     + (nota ? `<span class="nt" aria-hidden="true"> · ${esc(nota)}</span>` : '')
     + `<span class="vh"> (${LABEL[a.v].toLowerCase()}${nota ? ': '+esc(nota) : ''})</span></span>`;
@@ -64,6 +70,8 @@ function chipHtml(a, k){
 function atualizarMotivo(k){
   const m = document.querySelector(`#d-${k} .motivo`);
   if (m) m.outerHTML = motivoHtml(k);
+  const p = document.querySelector(`#d-${k} .pick`);
+  if (p) { const b = p.querySelector('.nota-btn'); if (b) b.remove(); p.insertAdjacentHTML('beforeend', notaBtnHtml(k)) }
   const c = document.querySelector(`#d-${k} .chip[data-id="${myId}"]`);
   if (c && mine()[k]) c.outerHTML = chipHtml({ id: myId, v: mine()[k] }, k);
 }
@@ -109,7 +117,7 @@ function desenhar(){
         <div class="bar" role="img" aria-label="${y} ${y===1 ? 'livre' : 'livres'}, ${m} talvez, de ${grupo}"><i class="m" style="--v:${(y+m)/grupo}"></i><i class="y" style="--v:${y/grupo}"></i></div>
         <div class="who">${ans.map(a => chipHtml(a, k)).join('')}</div>
         ${past ? '' : `<div class="pick" role="group" aria-label="A tua disponibilidade, ${name} ${fmt(d)}">
-          ${['y','m','n'].map(v => `<button type="button" class="${v}" data-k="${k}" data-v="${v}" aria-pressed="${my===v}"><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>${LABEL[v]}</button>`).join('')}
+          ${['y','m','n'].map(v => `<button type="button" class="${v}" data-k="${k}" data-v="${v}" aria-pressed="${my===v}"><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>${LABEL[v]}</button>`).join('')}${notaBtnHtml(k)}
         </div>${motivoHtml(k)}`}</div>`;
     }).join('');
     const title = wi===0 ? 'Esta semana' : wi===1 ? 'Próxima semana' : 'Semana de '+fmt(seg);

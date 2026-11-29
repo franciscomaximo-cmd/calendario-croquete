@@ -81,9 +81,10 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .folha:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .clip{position:relative;flex:1;display:flex;flex-direction:column}
 .conteudo{flex:1;position:relative;background:var(--bg);border:1px solid var(--line);border-radius:0 0 10px 10px;padding:14px 22px 46px}
-.conteudo::after{content:"";position:absolute;right:0;bottom:0;width:30px;height:30px;border-bottom-right-radius:10px;pointer-events:none;
-  background:linear-gradient(315deg,var(--bg) 0 46%,var(--line) 46% 49%,var(--verso) 49% 68%,transparent 68%)}   /* canto puxador */
-.conteudo .days{border-width:1px 0;border-radius:0}   /* a folha já é a moldura */
+.folha::after{content:"";position:absolute;z-index:2;right:1px;bottom:1px;width:30px;height:30px;border-bottom-right-radius:9px;pointer-events:none;
+  background:linear-gradient(315deg,var(--bg) 0 46%,var(--line) 46% 49%,var(--verso) 49% 68%,transparent 68%)}   /* canto puxador: na moldura da folha, fora da área que faz scroll */
+.folha.dobrar::after{display:none}   /* a enrolar, o canto é o próprio papel que levanta */
+.conteudo .days{border-width:1px 0;border-radius:0;overflow:visible}   /* a folha já é a moldura */
 .dobrar{overflow:hidden;border-radius:0 0 10px 10px}
 .dobrar .clip{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0}
 .dobrar .conteudo{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -113,12 +114,18 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .seta{width:44px;height:44px;flex:none;border-radius:22px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);cursor:pointer;display:grid;place-items:center}
 .seta svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .seta:disabled{opacity:.35;cursor:default}
-.pontos{display:flex;gap:6px}
+.pontos{display:flex}
+.pontos button{width:14px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;flex:none}   /* alvo 14×44: o ponto é pequeno, o toque não */
+.pontos button.on{width:26px}
 .pontos i{width:8px;height:8px;border-radius:4px;background:var(--line)}
-.pontos i.on{width:20px;background:var(--brand)}
-.qual{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pontos .on i{width:20px;background:var(--brand)}
+.qual-caixa{position:relative;display:inline-flex;align-items:center;gap:3px;min-height:44px;color:var(--mute)}
+.qual-caixa svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.qual-caixa select{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;opacity:0;cursor:pointer;font-size:16px}   /* lista nativa por cima: tocar no texto abre as semanas */
+.qual-caixa:has(select:focus-visible){outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.qual{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mudar .more{margin:0;padding:0 14px}
-@media(max-width:479px){.mudar:has(.more:not([hidden])) :is(.pontos,.qual){display:none}}   /* última folha no telemóvel: o botão diz onde estás e a barra fica numa linha */
+@media(max-width:479px){.mudar:has(.more:not([hidden])) :is(.pontos,.qual-caixa){display:none}}   /* última folha no telemóvel: o botão diz onde estás e a barra fica numa linha */
 
 /* Ecrã único (index.html, body.app): sem scroll na página; a folha ocupa a altura que sobra até à barra das semanas.
    Se a semana não couber, folhas.js põe .compacta; se nem assim, a folha faz scroll por dentro e só as margens folheiam. */
@@ -154,13 +161,17 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .folhas-caixa.inteira .folhas{touch-action:none;-webkit-user-select:none;user-select:none}   /* a folha cabe: folheia-se a partir de qualquer ponto */
 .folhas-caixa.inteira input{-webkit-user-select:text;user-select:text}
 @media(max-width:899px){   /* semana que não cabe: linhas mais baixas */
-  .compacta .conteudo{padding-top:8px;padding-bottom:20px}
+  .compacta .conteudo{padding-top:6px;padding-bottom:14px}
   .compacta .wk header{margin-bottom:6px}
   .compacta .wk h2{font-size:16px}
   .compacta .day{padding:4px 10px;gap:2px 10px}
   .compacta .dname{line-height:1.15}
   .compacta .dname .n{font-size:12px;line-height:1.1}
   .compacta .day.top .dname::after{font-size:11px;line-height:13px;margin-top:0}
+  .compacta .chip{font-size:11px;line-height:15px;padding:0 4px;border-radius:4px}
+  .compacta .chip.com-nota{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .compacta .who{gap:2px 3px}
+  .compacta .bar{height:4px}
   .compacta .pick button{min-height:38px}
   .compacta .pastline{padding:4px 12px}
 }
@@ -208,7 +219,13 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .nota-lbl{flex-basis:100%;font-size:13px;line-height:1.35;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 .nota-in{font-size:15px}
 @media(min-width:900px){input.nota-in{font-size:14px;padding:8px}}   /* coluna do dia estreita */
-.linkbtn.mini{font-size:14px;font-weight:600;color:var(--ink)}
+.pick{position:relative}
+/* lápis do motivo, no canto de cima à direita do teu Ocupado (cheio = já tem motivo); o toque apanha 36 px à volta */
+.day .pick .nota-btn{position:absolute;z-index:1;right:-10px;bottom:calc(100% - 10px);width:20px;height:20px;min-height:0;padding:0;border-radius:10px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);display:grid;place-items:center}
+.day .pick .nota-btn::before{content:"";position:absolute;inset:-7px}
+.day .pick .nota-btn.tem{background:var(--ink);color:var(--bg)}
+.nota-btn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+@media(min-width:900px){#weeks:not(.only-we) .day .pick .nota-btn{bottom:34px}}   /* botões em coluna: o Ocupado é o de baixo */
 
 .status{font-size:14px;color:var(--mute);margin:0 0 28px;text-wrap:pretty}
 .status.erro{color:var(--erro);font-weight:600}
@@ -270,6 +287,13 @@ input[aria-invalid=true]{border-color:var(--erro);border-width:2px}
 /* pontos de quebra ~50 px acima dos antigos: a folha (margens + contorno) come essa largura */
 @media(max-width:449px){.pick button{font-size:13px;padding:2px;gap:2px}}
 @media(max-width:439px){.pick button[aria-pressed=true] .ok{display:none}}   /* sem espaço para o ✓; o fundo cheio (e o contorno no Ocupado) chegam */
+@media(min-width:350px) and (max-width:899px){   /* compacta: dia+data numa linha, etiquetas pequenas por baixo, barra; os botões ao lado */
+  .compacta .day{position:relative;grid-template-columns:minmax(0,1fr) 170px;grid-template-areas:"name pick" "who pick";gap:2px 8px;padding:2px 10px 6px}
+  .compacta .dname{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 5px;font-size:14px}
+  .compacta .bar{position:absolute;left:10px;right:10px;bottom:2px;height:3px}   /* a barra passa a ser o fio no fundo do dia: não gasta uma linha */
+  .compacta .chip{line-height:14px}
+  .compacta .chip.meu{display:none}   /* a tua resposta já está nos botões (e o motivo no lápis cheio) */
+}
 @media(max-width:349px){.day{grid-template-areas:"name bar" "pick pick" "who who"}}   /* margens da página de 12 px: a 360 os três botões ainda cabem ao lado do dia */
 /* 900px ou mais: a semana como um horário de 7 colunas */
 @media(min-width:900px){.dname,.bar{order:-2}.pick{order:-1}   /* botões logo abaixo do dia: alinhados entre colunas */

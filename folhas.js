@@ -6,7 +6,7 @@
 window.Folhas = (() => {
   const reduz = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let caixa, semanas, aba, abaClip, abaPapel, abaCurva, zonas, ro, op = {};
-  let folhas = [], c = 0, W = 0, H = 0, animando = false, g = null;
+  let folhas = [], c = 0, W = 0, H = 0, animando = false, g = null, anim = null;   // anim.parar(): acaba já a animação em curso
 
   // ---- estado e indicadores ----
   function arrumar(mov = -1, baixo = c + 1){
@@ -39,9 +39,13 @@ window.Folhas = (() => {
   function indicadores(){
     const n = folhas.length, pontos = document.getElementById('pontos');
     pontos.hidden = n > 8;   // a partir de 8 folhas só "Semana x de N": 10 pontos já não cabem a 375 px
-    pontos.innerHTML = Array.from({ length: n }, (_, k) => `<i${k === c ? ' class="on"' : ''}></i>`).join('');
+    pontos.innerHTML = Array.from({ length: n }, (_, k) =>
+      `<button type="button" data-ir="${k}" aria-label="Semana ${k + 1}"${k === c ? ' class="on" aria-current="true"' : ''}><i></i></button>`).join('');
     const qual = document.getElementById('qual'), texto = `Semana ${c + 1} de ${n}`;
     if (qual.textContent !== texto) qual.textContent = texto;
+    const sel = document.getElementById('irsem');   // "Semana x de N" abre a lista das semanas
+    if (sel.options.length !== n) sel.innerHTML = folhas.map((f, k) => `<option value="${k}">${f.getAttribute('aria-label') || 'Semana ' + (k + 1)}</option>`).join('');
+    sel.value = String(c);
     document.getElementById('ant').disabled = c === 0;
     document.getElementById('seg').disabled = c >= n - 1;
     document.getElementById('more').hidden = c < n - 1;   // "Ver mais semanas" só na última folha
@@ -105,30 +109,52 @@ window.Folhas = (() => {
   // ---- mola em 1D sobre k (quanto a folha está enrolada); desenhar(k) põe a dobra ----
   function mola(k0, v0, alvo, desenharK, fim){
     animando = true;
-    let k = k0, v = v0, t0 = performance.now();
+    let k = k0, v = v0, t0 = performance.now(), raf = 0, feito = false;
+    const acaba = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); anim = null; fim(); };
     const passo = t => {
       const dt = Math.min((t - t0) / 1000, 1 / 30); t0 = t;
       v += (240 * (alvo - k) - 30 * v) * dt; k += v * dt;
-      if (Math.abs(alvo - k) < 0.6 && Math.abs(v) < 20) { fim(); return; }
-      desenharK(k); requestAnimationFrame(passo);
+      if (Math.abs(alvo - k) < 0.6 && Math.abs(v) < 20) return acaba();
+      desenharK(k); raf = requestAnimationFrame(passo);
     };
-    requestAnimationFrame(passo);
+    anim = { parar: acaba };
+    raf = requestAnimationFrame(passo);
   }
 
-  // ---- mudar de folha (setas, teclado, ligações) ----
+  // ---- animação curta das setas / pontos / lista: 250 ms, a abrandar no fim ----
+  function corrida(k0, k1, desenharK, fim){
+    animando = true;
+    let t0 = null, raf = 0, feito = false;
+    const acaba = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); anim = null; fim(); };
+    const passo = t => {
+      if (t0 === null) t0 = t;
+      const p = Math.min(1, (t - t0) / 250), e = 1 - Math.pow(1 - p, 3);
+      if (p >= 1) return acaba();
+      desenharK(k0 + (k1 - k0) * e); raf = requestAnimationFrame(passo);
+    };
+    anim = { parar: acaba };
+    raf = requestAnimationFrame(passo);
+  }
+  // termina já a animação em curso (toque seguido nas setas, nos pontos ou na lista)
+  function terminar(){ if (animando && anim) anim.parar(); }
+
+  // ---- mudar de folha (setas, teclado, pontos, lista, ligações): uma só animação curta, mesmo a saltar várias ----
   function irPara(i, { animar = true } = {}){
-    if (animando || g || i === c || i < 0 || i >= folhas.length) return;
+    if (g) return;   // dedo na folha: o gesto manda
+    terminar();
+    if (animando || i === c || i < 0 || i >= folhas.length) return;
     medir();
     if (!animar || reduz()) { c = i; mudou(); acabar(); return; }
     const G = canto(), de = c, fim = () => { c = i; mudou(); acabar(); };
     if (i > c) {   // a atual enrola a partir da margem direita; a de destino fica por baixo
       arrumar(de, i);
-      mola(2, 1500, 2 * W + 40, k => desenhar(de, G, pontoF(G, 'x', k), i), fim);
+      corrida(2, 2 * W + 40, k => desenhar(de, G, pontoF(G, 'x', k), i), fim);
     } else {       // a de destino desenrola-se por cima, vinda da esquerda
       arrumar(i, de);
-      mola(2 * W + 40, -1500, 0, k => desenhar(i, G, pontoF(G, 'x', k, false), de), fim);
+      corrida(2 * W + 40, 0, k => desenhar(i, G, pontoF(G, 'x', k, false), de), fim);
     }
   }
+  const saltar = d => { terminar(); irPara(c + d) };   // relativo à folha onde se vai ficar, não à que está a sair
 
   // ---- gesto: o eixo decide-se nos primeiros 10 px e fica até largar ----
   // esquerda / cima avança (a atual enrola da margem direita / de baixo); direita / baixo volta (a anterior desenrola-se por cima)
@@ -228,12 +254,14 @@ window.Folhas = (() => {
     caixa.addEventListener('pointercancel', largar);
     caixa.addEventListener('lostpointercapture', largar);   // botão largado fora da janela: a folha não fica presa
     if (window.ResizeObserver) ro = new ResizeObserver(() => ajustar());   // ecrã rodado, barra do browser, motivo aberto
-    document.getElementById('seg').addEventListener('click', () => irPara(c + 1));
-    document.getElementById('ant').addEventListener('click', () => irPara(c - 1));
+    document.getElementById('seg').addEventListener('click', () => saltar(1));
+    document.getElementById('ant').addEventListener('click', () => saltar(-1));
+    document.getElementById('pontos').addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) irPara(Number(b.dataset.ir)) });
+    document.getElementById('irsem').addEventListener('change', e => irPara(Number(e.target.value)));
     addEventListener('keydown', e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) return;
-      if (e.key === 'ArrowRight') { e.preventDefault(); irPara(c + 1) }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); irPara(c - 1) }
+      if (e.key === 'ArrowRight') { e.preventDefault(); saltar(1) }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); saltar(-1) }
     });
     refazer();
   }
