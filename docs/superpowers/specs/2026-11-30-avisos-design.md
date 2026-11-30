@@ -54,11 +54,12 @@ Tocar num aviso abre o site (na semana do dia em causa, quando houver: `/?semana
 
 ### Função `avisos` (ações)
 - `chave` (GET, sem segredo): devolve a chave pública VAPID (o site precisa dela para subscrever). Evita mexer no `config.js`.
-- `teste` (site, anon): `{endpoint}` → envia "Aviso de teste ✅" **só** para esse endpoint, se estiver guardado. Limite: 1 por minuto por endpoint.
+- `teste` (site, anon): `{endpoint, auth}` → envia "Aviso de teste ✅" **só** para a subscrição que fez o pedido: a linha tem de existir com esse `endpoint` **e** o mesmo segredo `auth` da subscrição (que só esse telemóvel conhece); nunca envia para outra. Limite (pedido do dono): **no máximo 3 por hora por subscrição**, contado em `avisos_enviados` (chave `teste-manual:<endpoint>:<hora>`) ou numa coluna própria; acima disso responde 429 e o site diz "Já enviaste 3 testes nesta hora."
 - `hora` (cron, com segredo): se for domingo 19h em Lisboa → lembretes; quinta 18h → resumos; e sempre (fora de 23h–9h) → varre dias bons ainda não avisados. Às 9h apanha o que ficou retido da noite.
 - `bom_dia` (gatilho, com segredo): verifica esse dia; fora de 23h–9h envia já; dentro, não faz nada (a varredura das 9h apanha).
 - `forcar` (dono, com segredo; chamado pelo SQL do guia): `{tipo: 'lembrete'|'resumo'|'bom_dia'}` envia já esse tipo **ignorando a hora e o registo de enviados**, respeitando `so_para`. Serve para testar.
 - Pedidos "com segredo" levam o cabeçalho `x-avisos-segredo` igual ao segredo `AVISOS_SEGREDO`; sem ele → 401.
+- **Onde vive o segredo (pedido do dono):** `AVISOS_SEGREDO` e `VAPID_PRIVATE` existem **só** nos segredos do Supabase (Edge Functions → Secrets e, o `AVISOS_SEGREDO`, também no Vault para o cron e o gatilho). Nunca no código do site, no `config.js`, nos ficheiros SQL do repositório nem no chat: o dono gera-os no seu computador e cola-os diretamente no painel. Os ficheiros do repositório só têm marcadores (`O-TEU-SEGREDO`) nas instruções. Um teste automático do repositório falha se algum ficheiro do site ou SQL tiver algo com ar de chave privada VAPID ou um valor no lugar do marcador.
 - Envio: Web Push com VAPID (`VAPID_PUBLIC`, `VAPID_PRIVATE`, `VAPID_SUBJECT` = `mailto:` do dono, nos segredos da função). Respostas 404/410 → apaga a subscrição. TTL 12 h (um aviso velho não chega a meio da noite seguinte).
 - Lê e escreve com a service role (variável que o Supabase já dá às funções); nunca a devolve.
 
