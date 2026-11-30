@@ -32,6 +32,8 @@ function mondays(n){
   const seg = new Date(t); seg.setDate(t.getDate() - (t.getDay()+6)%7);   // getDay: 0=domingo
   return Array.from({length:n}, (_,i) => { const d = new Date(seg); d.setDate(seg.getDate()+7*i); return d });
 }
+// avisos.js ouve estes eventos para manter a subscrição deste telemóvel certa (pessoa e vista)
+const avisar = (nome, detail) => document.dispatchEvent(new CustomEvent(nome, { detail }));
 const nameOf = id => (pessoas[id] && pessoas[id].trim()) || 'Sem nome';
 const mine = () => disp[myId] || (disp[myId] = {});
 // Texto escrito por pessoas: espaços juntos, sem pontas, no máximo 40 caracteres (contados como o Postgres)
@@ -69,6 +71,34 @@ function atualizarMotivo(k){
 }
 
 let aRedesenhar = false, renderPendente = false, maisPendente = false;
+
+// ---- "Copiar resumo para o grupo": texto para colar no Instagram ----
+let melhorAtual = null;
+const BOTAO_COPIAR = '<button type="button" class="linkbtn copiar" id="copiar">Copiar resumo para o grupo</button>';
+function textoResumo(){
+  const lista = l => new Intl.ListFormat('pt-PT').format(l);
+  const nomesDe = v => melhorAtual.ans.filter(a => a.v === v).map(a => nameOf(a.id));
+  const l1 = melhorAtual
+    ? `🗓️ Croquetada — melhor dia: ${melhorAtual.name.toLowerCase()}, ${fmt(melhorAtual.d)} (${lista(nomesDe('y'))}${melhorAtual.m ? '; talvez ' + lista(nomesDe('m')) : ''}).`
+    : '🗓️ Croquetada — ainda ninguém está livre.';
+  // quem tem nome e não marcou nada na próxima semana (segunda a domingo), como o lembrete de domingo
+  const seg = mondays(2)[1], dom = new Date(seg); dom.setDate(seg.getDate() + 6);
+  const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(seg); d.setDate(seg.getDate() + i); return iso(d) });
+  const intervalo = seg.getMonth() === dom.getMonth() ? `${seg.getDate()} a ${fmt(dom)}` : `${fmt(seg)} a ${fmt(dom)}`;
+  const falta = Object.keys(pessoas).filter(id => pessoas[id].trim() && !dias.some(k => (disp[id] || {})[k]))
+    .map(nameOf).sort((a, b) => a.localeCompare(b, 'pt'));
+  const l2 = falta.length ? `Ainda falta marcar a semana de ${intervalo}: ${lista(falta)}.` : `Já toda a gente marcou a semana de ${intervalo}.`;
+  return [l1, l2, location.origin + '/'].join('\n');
+}
+async function copiarResumo(){
+  const texto = textoResumo();
+  try { await navigator.clipboard.writeText(texto); toast('Copiado.') }
+  catch (e) {   // sem acesso à área de transferência: mostrar o texto já selecionado para copiar à mão
+    const b = $('#best'); let caixa = b.querySelector('.copia-mao');
+    if (!caixa) { caixa = document.createElement('div'); caixa.className = 'copia-mao'; caixa.innerHTML = '<p>Copia à mão:</p><textarea readonly rows="4" aria-label="Resumo para copiar"></textarea>'; b.append(caixa) }
+    const t = caixa.querySelector('textarea'); t.value = texto; t.focus(); t.select();
+  }
+}
 // "Ver mais semanas": +4 folhas e avança para a primeira nova
 function maisSemanas(){ const antes = weeksShown; weeksShown += 4; render(); Folhas.irPara(antes) }
 function render(){
@@ -125,6 +155,7 @@ function desenhar(){
   // Mais livres primeiro, depois mais "talvez", depois o mais cedo
   cands.sort((a,b) => b.y-a.y || b.m-a.m || a.k.localeCompare(b.k));
   const best = cands[0];
+  melhorAtual = best || null;
   const b = $('#best');
   if (best) {
     b.className = 'best';
@@ -133,12 +164,12 @@ function desenhar(){
     b.innerHTML = `<h2 class="t"><span class="lbl">Melhor dia:</span> <a href="#d-${best.k}">${best.name}, ${fmt(best.d)}</a></h2>
       <p class="s"><span class="nomes">${nomes('y')}</span>${best.m ? ` · talvez ${nomes('m')}` : ''}</p>
       ${cands.length > 1 ? `<p class="top3"><b>Também dá:</b> ${cands.slice(1,3).map(c =>
-        `<a href="#d-${c.k}">${c.name}, ${fmt(c.d)}</a> (${conta(c)})`).join(' · ')}</p>` : ''}`;
+        `<a href="#d-${c.k}">${c.name}, ${fmt(c.d)}</a> (${conta(c)})`).join(' · ')}</p>` : ''}${BOTAO_COPIAR}`;
     const el = document.querySelector(`.day[data-k="${best.k}"]`); if (el) el.classList.add('top');
   } else {
     b.className = 'best empty';
     // curto: numa linha; a explicação só enquanto ninguém marcou nada
-    b.innerHTML = '<h2 class="t">Ainda ninguém está livre</h2>' + (ids.length ? '' : '<p class="s">Marca os dias em que podes.</p>');
+    b.innerHTML = '<h2 class="t">Ainda ninguém está livre</h2>' + (ids.length ? '' : '<p class="s">Marca os dias em que podes.</p>') + BOTAO_COPIAR;
   }
 
   const outros = Object.keys(pessoas).filter(id => id !== myId && pessoas[id].trim())
@@ -263,6 +294,7 @@ $('#nick').addEventListener('input', e => {
   store.set('fds_nome', nome);
   if (nome.trim()) { $('#nickdica').hidden = true; e.target.removeAttribute('aria-invalid') }
   pessoas[myId] = nome.trim(); render();
+  avisar('croquetada:pessoa', { id: myId, nome: nome.trim() });
   clearTimeout(nickTimer);
   // nome igual ao de outra pessoa: provavelmente é ela noutro dispositivo; não gravar um duplicado sem perguntar
   const norm = s => s.trim().toLocaleLowerCase('pt').normalize('NFD').replace(/\p{M}/gu, '');
@@ -291,6 +323,7 @@ $('#nick').addEventListener('change', aplicarPendente);   // Enter ou sair do ca
 function serComo(id, nome){
   myId = id; store.set('fds_id', id); pessoaGuardada = pessoas[id] !== undefined;
   $('#nick').value = nome; store.set('fds_nome', nome);
+  avisar('croquetada:pessoa', { id, nome: (nome || '').trim() });
   $('#nickdica').hidden = true; $('#nick').removeAttribute('aria-invalid');
   dupId = undefined; $('#nickdup').hidden = true;
   notaAberta = null;
@@ -330,6 +363,7 @@ document.addEventListener('click', e => {
   }
   const bt = e.target.closest('.pick button');
   if (bt) { setDia(bt.dataset.k, bt.dataset.v); return }
+  if (e.target.id === 'copiar') { copiarResumo(); return }
   if (e.target.id === 'more') { if (Folhas.ocupado()) maisPendente = true; else maisSemanas(); return }   // a meio de um ressalto: quando a folha assentar
   // "Melhor dia" e "Também dá": mudar para a folha desse dia e destacá-lo
   const lig = e.target.closest('a[href^="#d-"]');
@@ -347,6 +381,7 @@ document.addEventListener('click', e => {
 $('#vista').value = soFds ? 'fds' : 'all';
 $('#vista').addEventListener('change', e => {
   soFds = e.target.value === 'fds'; store.set('fds_vista', e.target.value); render();
+  avisar('croquetada:vista', { soFds });
 });
 
 // ---- Leitura e tempo real ----
@@ -383,6 +418,16 @@ Folhas.montar($('#caixa'), {
   aoAcabar(){ if (renderPendente) render(); if (maisPendente) { maisPendente = false; maisSemanas() } }
 });
 render();
+// ?semana=AAAA-MM-DD (os avisos abrem aqui): saltar para a folha dessa semana, até 26 semanas à frente
+(function(){
+  const q = new URLSearchParams(location.search).get('semana');
+  if (!q || !/^\d{4}-\d{2}-\d{2}$/.test(q)) return;
+  const d = new Date(q + 'T00:00'); if (isNaN(d)) return;
+  const i = Math.floor((d - mondays(1)[0]) / (7 * 864e5));
+  if (i < 1 || i >= 26) return;
+  if (i >= weeksShown) { weeksShown = i + 1; render() }
+  Folhas.irPara(i, { animar: false });
+})();
 
 if (!window.supabase || !window.SUPABASE_URL || window.SUPABASE_URL.includes('O-TEU-PROJETO')) {
   $('#warn').innerHTML = '<div class="warn">Falta configurar o Supabase em <b>config.js</b>. Por agora as marcações ficam só nesta janela.</div>';

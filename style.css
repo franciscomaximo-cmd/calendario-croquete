@@ -132,6 +132,12 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .app .best .t a{text-underline-offset:4px}
 .app .best .s{margin:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .app .best .top3{display:none}
+.app .best{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px}   /* melhor dia numa linha; o botão de copiar por baixo */
+.app .best .copiar,.app .best .copia-mao{grid-column:1/-1;justify-self:start}
+.copiar{font-size:14px;font-weight:600;color:var(--ink);min-height:36px}
+.copia-mao{width:100%;margin-top:4px;white-space:normal;font-size:14px;color:var(--mute)}
+.copia-mao p{margin:0 0 4px}
+.copia-mao textarea{width:100%;font:14px/1.4 var(--font);padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink);white-space:pre-wrap;resize:vertical}
 .app .status:not(.erro){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* "N pessoas no grupo…" só para o leitor de ecrã; erros à vista */
 .app .status{margin:0 0 6px}
 .app .lombada{flex:none;height:22px}
