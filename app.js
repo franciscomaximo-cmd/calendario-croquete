@@ -373,9 +373,10 @@ async function carregar(){
 $('#nick').value = store.get('fds_nome') || '';
 if ($('#nick').value) pessoas[myId] = $('#nick').value.trim();
 Folhas.montar($('#caixa'), {
-  aoMudar(i){   // folha nova abre no topo; o foco vai para ela, exceto se veio das setas (continuam a carregar com Enter)
+  aoMudar(i){   // folha nova: se o topo do bloco ficou acima do ecrã, a página sobe até ele; o foco vai para a folha, exceto se veio das setas
     const f = document.querySelector(`#weeks > .folha[data-i="${i}"]`); if (!f) return;
-    f.querySelector('.conteudo').scrollTop = 0;
+    const bloco = $('#bloco');
+    if (bloco.getBoundingClientRect().top < 0) bloco.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     const a = document.activeElement;
     if (!(a && (a.id === 'ant' || a.id === 'seg') && !a.disabled)) f.focus({ preventScroll: true });
   },
