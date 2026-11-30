@@ -31,7 +31,9 @@ Um calendário só do grupo, sem contas: cada um escreve o nome e marca Livre / 
 - Três estados por dia e por pessoa: Livre, Talvez, Ocupado; tocar outra vez no estado ativo remove a marcação.
 - Melhor dia (com os nomes de quem pode) e mais dois que também dão, só de hoje em diante.
 - Sem contas: identidade por id guardado no browser; "Já marcaste noutro dispositivo?" recupera um nome existente.
-- Supabase (tabelas `pessoas` e `disponibilidade`) com tempo real; HTML/CSS/JS estático sem build, publicado como site estático.
+- Avisos no telemóvel (Web Push): lembrete ao domingo às 19h a quem falta marcar a semana seguinte, aviso quando um dia fica bom (pelo menos 4 livres e todos menos um; não vai a quem está Ocupado nem a quem o tornou bom) e resumo à quinta às 18h (desligado por defeito); nada entre as 23h e as 9h; cada aviso liga-se e desliga-se por telemóvel. No iPhone só funciona com o site no ecrã principal (iOS 16.4+). Montagem e testes: `AVISOS.md`.
+- "Copiar resumo para o grupo": texto com o melhor dia e quem falta marcar, para colar no Instagram.
+- Supabase (tabelas `pessoas`, `disponibilidade` e as dos avisos; Edge Function `avisos`) com tempo real; HTML/CSS/JS estático sem build, publicado como site estático.
 
 ## Brand Commitments
 
