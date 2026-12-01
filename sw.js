@@ -13,12 +13,15 @@ self.addEventListener('push', e => {
   }));
 });
 
+// passa logo a controlar os separadores já abertos (senão o toque num aviso não os consegue levar à semana certa)
+self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()) });
+
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || '/', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(janelas => {
     const aberta = janelas.find(j => j.url.startsWith(self.registration.scope));
-    if (aberta) return aberta.navigate(url).then(j => (j || aberta).focus());
+    if (aberta) return aberta.navigate(url).then(j => (j || aberta).focus()).catch(() => self.clients.openWindow(url));   // separador não controlado: abre outro
     return self.clients.openWindow(url);
   }));
 });

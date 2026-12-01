@@ -62,6 +62,19 @@ Vais fazer tudo com calma, por esta ordem. Até ao passo 12, os avisos automáti
 
 ## Passo 5 — Criar a função que envia os avisos
 
+**Primeiro, os segredos da função** (a função lê-os quando arranca; se a publicares antes, fica com eles vazios até ser reiniciada):
+1. **Edge Functions → Secrets** (ou **Project Settings → Edge Functions**, secção Secrets).
+2. Acrescenta estes quatro (nome à esquerda, valor à direita) e guarda:
+
+   | Nome | Valor |
+   |---|---|
+   | `VAPID_PUBLIC` | a **Public Key** do passo 1 |
+   | `VAPID_PRIVATE` | a **Private Key** do passo 1 |
+   | `VAPID_SUBJECT` | `mailto:` seguido do teu email (ex.: `mailto:eu@exemplo.pt`) |
+   | `AVISOS_SEGREDO` | o **segredo** do passo 1 |
+
+Depois, **publica a função**, por uma de duas formas:
+
 **Opção A — pelo painel (sem instalar nada):**
 1. Menu da esquerda **Edge Functions → Deploy a new function → Via Editor**.
 2. Nome da função: `avisos` (exatamente assim).
@@ -78,17 +91,6 @@ npx supabase login
 npx supabase functions deploy avisos --project-ref O-ID-DO-PROJETO --no-verify-jwt
 ```
 (`O-ID-DO-PROJETO` é a parte `abcdefgh` do endereço. O `login` abre o browser para entrares.)
-
-**Segredos da função:**
-1. **Edge Functions → Secrets** (ou **Project Settings → Edge Functions**, secção Secrets).
-2. Acrescenta estes quatro (nome à esquerda, valor à direita) e guarda:
-
-   | Nome | Valor |
-   |---|---|
-   | `VAPID_PUBLIC` | a **Public Key** do passo 1 |
-   | `VAPID_PRIVATE` | a **Private Key** do passo 1 |
-   | `VAPID_SUBJECT` | `mailto:` seguido do teu email (ex.: `mailto:eu@exemplo.pt`) |
-   | `AVISOS_SEGREDO` | o **segredo** do passo 1 |
 
 **Correu bem se:** ao abrir no browser `https://O-ID-DO-PROJETO.supabase.co/functions/v1/avisos?acao=chave` aparece `{"chave":"B…"}` com a tua Public Key. Se aparecer `401` ou "Invalid JWT", o "Verify JWT" ainda está ligado (passo 5.6).
 
@@ -172,5 +174,6 @@ Para voltar: corre outra vez o `avisos-ativar.sql` e `update avisos_config set s
 2. **Android:** no Chrome, o cadeado ao lado do endereço → Notificações → Permitir.
 3. **Modo concentração / não incomodar** ligado no telemóvel esconde os avisos.
 4. **Registos da função:** Edge Functions → `avisos` → **Logs** (ou Invocations). Erros como `envio falhou 403` querem dizer chaves trocadas (vê o passo 5); `401` no relógio quer dizer que o segredo do Vault (passo 6) não é igual ao `AVISOS_SEGREDO` (passo 5).
-5. **O relógio corre?** `select * from cron.job_run_details order by start_time desc limit 5;` mostra as últimas execuções.
-6. **Projeto em pausa:** um projeto gratuito do Supabase sem uso durante muito tempo é posto em pausa e deixa de enviar avisos. Reativa-o no painel.
+5. **O relógio corre?** `select * from cron.job_run_details order by start_time desc limit 5;` mostra as últimas execuções do relógio. Atenção: aí aparece "succeeded" mesmo quando a função respondeu com erro.
+6. **O que a função respondeu** (ao relógio e ao gatilho): `select status_code, content from net._http_response order by created desc limit 5;` — `200` é bom; `401` = o segredo do Vault não é igual ao `AVISOS_SEGREDO`; `500` = vê os Logs da função.
+7. **Projeto em pausa:** um projeto gratuito do Supabase sem uso durante muito tempo é posto em pausa e deixa de enviar avisos. Reativa-o no painel.

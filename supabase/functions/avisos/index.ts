@@ -22,10 +22,6 @@ const db = {
     const { data, error } = await sb.from('avisos_subscricoes').select('*').eq('endpoint', endpoint).maybeSingle(); falhou(error); return data;
   },
   config: async () => { const { data, error } = await sb.from('avisos_config').select('so_para').eq('id', 1).maybeSingle(); falhou(error); return data ?? { so_para: null }; },
-  jaEnviado: async (tipo: string, chave: string) => {
-    const { count, error } = await sb.from('avisos_enviados').select('chave', { count: 'exact', head: true }).eq('tipo', tipo).eq('chave', chave);
-    falhou(error); return (count ?? 0) > 0;
-  },
   registar: async (tipo: string, chave: string) => {
     const { error } = await sb.from('avisos_enviados').upsert({ tipo, chave }, { onConflict: 'tipo,chave', ignoreDuplicates: true }); falhou(error);
   },
@@ -35,8 +31,17 @@ const db = {
   },
   registarTeste: async (endpoint: string) => { const { error } = await sb.from('avisos_testes').insert({ endpoint }); falhou(error); },
   apagarSub: async (endpoint: string) => { const { error } = await sb.from('avisos_subscricoes').delete().eq('endpoint', endpoint); falhou(error); },
-  marcarBomDia: async (endpoint: string, dia: string) => {
-    const { error } = await sb.from('avisos_subscricoes').update({ ultimo_bom_dia: dia }).eq('endpoint', endpoint); falhou(error);
+  // grava e diz se foi esta chamada a gravar (as já existentes não voltam): só uma de duas chamadas simultâneas ganha
+  reivindicar: async (tipo: string, chave: string) => {
+    const { data, error } = await sb.from('avisos_enviados').upsert({ tipo, chave }, { onConflict: 'tipo,chave', ignoreDuplicates: true }).select('chave');
+    falhou(error); return (data ?? []).length > 0;
+  },
+  libertar: async (tipo: string, chave: string) => { const { error } = await sb.from('avisos_enviados').delete().eq('tipo', tipo).eq('chave', chave); falhou(error); },
+  // só uma chamada por subscrição e por dia de calendário consegue (no máximo um aviso de dia bom por dia)
+  reservarBomDia: async (endpoint: string, dia: string) => {
+    const { data, error } = await sb.from('avisos_subscricoes').update({ ultimo_bom_dia: dia }).eq('endpoint', endpoint)
+      .or(`ultimo_bom_dia.is.null,ultimo_bom_dia.neq.${dia}`).select('endpoint');
+    falhou(error); return (data ?? []).length > 0;
   },
 };
 

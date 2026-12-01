@@ -32,16 +32,16 @@ export function criarServico({ db, enviar, agora, env }) {
 
   async function lembretes(cx, forcar = false) {
     const semana = R.proximaSemana(cx.hoje), chave = R.chaveRegisto('lembrete', semana.inicio, cx.teste);
-    if (!forcar && await db.jaEnviado('lembrete', chave)) return 0;
+    // reivindicar antes de enviar: se duas chamadas correrem ao mesmo tempo, só uma ganha
+    if (!forcar && !(await db.reivindicar('lembrete', chave))) return 0;
     const alvo = forcar ? cx.subs : cx.subs.filter(s => s.lembrete && R.faltaMarcar(s, semana, cx.disp));
     let n = 0; for (const s of alvo) if (await mandar(s, R.mensagemLembrete(semana))) n++;
-    if (!forcar) await db.registar('lembrete', chave);
     return n;
   }
 
   async function resumos(cx, forcar = false) {
     const chave = R.chaveRegisto('resumo', cx.hoje, cx.teste);
-    if (!forcar && await db.jaEnviado('resumo', chave)) return 0;
+    if (!forcar && !(await db.reivindicar('resumo', chave))) return 0;
     // fim de semana = a próxima sexta a domingo (à quinta: amanhã a domingo); a seguir = daí até ao fim da semana seguinte
     const dow = R.horaLisboa(cx.now).dow, ateSexta = (5 - dow + 7) % 7;
     const sexta = R.somaDias(cx.hoje, ateSexta), domingo = R.somaDias(sexta, 2);
@@ -50,7 +50,6 @@ export function criarServico({ db, enviar, agora, env }) {
     const msg = R.mensagemResumo(fds, seguinte);
     const alvo = forcar ? cx.subs : cx.subs.filter(s => s.resumo);
     let n = 0; for (const s of alvo) if (await mandar(s, msg)) n++;
-    if (!forcar) await db.registar('resumo', chave);
     return n;
   }
 
@@ -62,10 +61,12 @@ export function criarServico({ db, enviar, agora, env }) {
     for (const s of cx.subs.filter(s => s.pessoa_id === excluir)) await db.registar('bom_dia', chaveDe(s));
     let n = 0;
     for (const s of R.destinatariosBomDia(dia, cx.subs, cx.disp, excluir, cx.hoje)) {
-      if (await db.jaEnviado('bom_dia', chaveDe(s))) continue;
+      // reservar este dia para esta subscrição e o lugar de hoje (no máximo um aviso de dia bom por dia de calendário);
+      // as duas reservas são atómicas na base de dados, por isso chamadas simultâneas não repetem avisos
+      if (!(await db.reivindicar('bom_dia', chaveDe(s)))) continue;
+      if (!(await db.reservarBomDia(s.endpoint, cx.hoje))) { await db.libertar('bom_dia', chaveDe(s)); continue; }   // já houve um hoje: fica para amanhã
+      s.ultimo_bom_dia = cx.hoje;
       if (await mandar(s, R.mensagemBomDia(dia, aval, cx.pessoas))) n++;
-      await db.registar('bom_dia', chaveDe(s));
-      await db.marcarBomDia(s.endpoint, cx.hoje); s.ultimo_bom_dia = cx.hoje;   // no máximo um por dia de calendário
     }
     return n;
   }
@@ -100,6 +101,7 @@ export function criarServico({ db, enviar, agora, env }) {
     }
     if (acao === 'bom_dia') {
       if (R.emSilencio(cx.now) || !/^\d{4}-\d{2}-\d{2}$/.test(corpo.dia || '')) return ok({ adiado: true });   // as 9h apanham
+      if (corpo.dia < cx.hoje) return ok({ passado: true });   // um dia que já passou nunca é anunciado
       return ok({ bom_dia: await avisarDia(cx, corpo.dia, corpo.pessoa_id || null) });
     }
     // forcar: para testar a entrega; ignora a hora, o registo e as preferências (respeita o modo de teste)

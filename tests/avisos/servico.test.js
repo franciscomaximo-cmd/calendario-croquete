@@ -10,6 +10,7 @@ const sub = (pessoa_id, o = {}) => ({ endpoint: 'https://push/' + pessoa_id, p25
   so_fds: false, lembrete: true, bom_dia: true, resumo: false, ultimo_bom_dia: null, ...o });
 const m = (pessoa_id, dia, estado, at = '2026-12-01T10:00:00Z') => ({ pessoa_id, dia, estado, atualizado_em: at });
 
+const pausa = () => new Promise(r => setTimeout(r, 1));   // deixa chamadas simultâneas cruzarem-se, como no Supabase
 function montar({ agora, subs = PESSOAS.map(p => sub(p.id)), disp = [], soPara = null, pessoas = PESSOAS, expiradas = [] } = {}) {
   const enviados = new Map(), testes = [], recebidos = [], apagadas = [];
   let relogio = agora;
@@ -19,8 +20,13 @@ function montar({ agora, subs = PESSOAS.map(p => sub(p.id)), disp = [], soPara =
     subs: async () => subs,
     sub: async e => subs.find(s => s.endpoint === e) || null,
     config: async () => ({ so_para: soPara }),
-    jaEnviado: async (tipo, chave) => enviados.has(tipo + '|' + chave),
-    registar: async (tipo, chave) => { enviados.set(tipo + '|' + chave, true) },
+    jaEnviado: async (tipo, chave) => { await pausa(); return enviados.has(tipo + '|' + chave) },
+    registar: async (tipo, chave) => { await pausa(); enviados.set(tipo + '|' + chave, true) },
+    // reivindicar: grava e diz se foi esta chamada a gravar (insert ... on conflict do nothing returning)
+    reivindicar: async (tipo, chave) => { const k = tipo + '|' + chave; await pausa(); if (enviados.has(k)) return false; enviados.set(k, true); return true },
+    libertar: async (tipo, chave) => { enviados.delete(tipo + '|' + chave) },
+    // reservarBomDia: só uma chamada por subscrição e por dia de calendário consegue (update ... where ultimo_bom_dia is distinct from dia)
+    reservarBomDia: async (e, dia) => { await pausa(); const s = subs.find(x => x.endpoint === e); if (!s || s.ultimo_bom_dia === dia) return false; s.ultimo_bom_dia = dia; return true },
     contarTestes: async (e, desde) => testes.filter(t => t.e === e && t.em >= desde).length,
     registarTeste: async e => { testes.push({ e, em: relogio.toISOString() }) },
     apagarSub: async e => { apagadas.push(e); subs = subs.filter(s => s.endpoint !== e) },
@@ -161,4 +167,25 @@ test('chaves VAPID do guia geram um pedido Web Push válido', () => {
   assert.equal(p.method, 'POST');
   assert.match(p.headers.Authorization, /^vapid t=/);
   assert.equal(p.headers.TTL, 43200);
+});
+
+test('chamadas ao mesmo tempo não repetem avisos (gatilho duas vezes, dois dias bons)', async () => {
+  const disp = [...bom('2026-12-12'), ...bom('2026-12-13')];
+  const { sv, recebidos } = montar({ agora: new Date('2026-12-06T15:00:00Z'), disp, subs: [sub('e')] });
+  await Promise.all([pedir(sv, 'bom_dia', { dia: '2026-12-12', pessoa_id: 'd' }), pedir(sv, 'bom_dia', { dia: '2026-12-12', pessoa_id: 'd' }),
+    pedir(sv, 'bom_dia', { dia: '2026-12-13', pessoa_id: 'd' }), pedir(sv, 'hora')]);
+  assert.equal(recebidos.length, 1, recebidos.map(r => r.title).join(' | '));
+});
+
+test('lembrete: duas chamadas da mesma hora ao mesmo tempo enviam uma vez', async () => {
+  const { sv, recebidos } = montar({ agora: DOM19, subs: [sub('b')] });
+  await Promise.all([pedir(sv, 'hora'), pedir(sv, 'hora')]);
+  assert.equal(recebidos.filter(r => r.title.startsWith('Croquetada: falta')).length, 1);
+});
+
+test('dia que já passou nunca é anunciado', async () => {
+  const { sv, recebidos } = montar({ agora: DOM19, disp: bom('2026-12-04') });
+  await pedir(sv, 'bom_dia', { dia: '2026-12-04', pessoa_id: 'd' });
+  await pedir(sv, 'hora');
+  assert.equal(recebidos.filter(r => r.title.includes('está bom')).length, 0);
 });
