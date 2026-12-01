@@ -4,3 +4,4 @@
 !.impeccable/design-full.md
 .playwright-mcp/
 tests/avisos/node_modules/
+supabase/.temp/
