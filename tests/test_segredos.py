@@ -29,8 +29,9 @@ def main():
                 falhas.append(f'{p.name}: o site não pode conter {proibido}')
     for p in RAIZ.glob('*.sql'):
         t = p.read_text(encoding='utf-8', errors='replace')
-        if re.search(r'service_role', t, re.I):
-            falhas.append(f'{p.name}: SQL do repositório não pode referir a service_role')
+        # o papel service_role pode receber grants; o que nunca pode aparecer é uma chave (JWT eyJ…)
+        if re.search(r'eyJ[A-Za-z0-9_-]{10,}\.', t):
+            falhas.append(f'{p.name}: SQL do repositório não pode conter chaves (JWT)')
         if re.search(r"vault\.create_secret\(\s*'(?!O-TEU-|https://O-TEU-)", t):
             falhas.append(f'{p.name}: valor de segredo escrito no SQL (usa o marcador O-TEU-SEGREDO)')
     avisos = (RAIZ / 'avisos.sql').read_text(encoding='utf-8')

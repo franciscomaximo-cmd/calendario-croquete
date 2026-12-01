@@ -20,6 +20,8 @@ before(async () => {
   db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create publication supabase_realtime;
+    -- a função entra como service_role (passa o RLS); nos projetos novos as tabelas novas não lhe dão acesso sozinhas
+    create role service_role bypassrls;
     -- como no Supabase: tabelas e funções novas ficam abertas ao anon por defeito (o avisos.sql tem de as fechar)
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;
@@ -42,6 +44,16 @@ test('o site (anon) não lê nem escreve as tabelas dos avisos diretamente', asy
     await falhaComoAnon(`select * from ${t}`, /permission denied/);
     await falhaComoAnon(`delete from ${t}`, /permission denied/);
   }
+});
+
+test('a função (service_role) lê e escreve o que precisa', async () => {
+  await db.exec('set role service_role');
+  try {
+    for (const t of ['pessoas', 'disponibilidade', 'avisos_subscricoes', 'avisos_enviados', 'avisos_testes', 'avisos_config']) await db.query(`select * from ${t} limit 1`);
+    await db.exec(`insert into avisos_enviados (tipo, chave) values ('t', 'k'); delete from avisos_enviados where tipo = 't';
+      insert into avisos_testes (endpoint) values ('https://x'); delete from avisos_testes where endpoint = 'https://x';
+      update avisos_subscricoes set ultimo_bom_dia = null where false; delete from avisos_subscricoes where false;`);
+  } finally { await db.exec('reset role') }
 });
 
 test('modo de teste começa com o id do dono', async () => {
