@@ -53,6 +53,9 @@ alter table avisos_enviados    enable row level security;
 alter table avisos_testes      enable row level security;
 alter table avisos_config      enable row level security;
 revoke all on avisos_subscricoes, avisos_enviados, avisos_testes, avisos_config from anon, authenticated;
+-- A função "avisos" entra como service_role; os projetos Supabase novos já não lhe dão acesso sozinhos.
+grant select, insert, update, delete on avisos_subscricoes, avisos_enviados, avisos_testes, avisos_config to service_role;
+grant select on pessoas, disponibilidade to service_role;
 
 -- ---- funções para o site ----
 

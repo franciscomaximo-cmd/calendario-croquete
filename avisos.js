@@ -131,7 +131,8 @@
     try {
       const r = await funcao('teste', { endpoint: j.endpoint, auth: j.keys.auth });
       dizer(r.ok ? 'Aviso de teste enviado.' : r.status === 429 ? 'Já enviaste 3 testes nesta hora.'
-        : r.status === 404 ? 'Este telemóvel não está registado. Desliga e volta a ativar os avisos.' : 'Não deu para enviar o teste. Tenta outra vez.');
+        : r.status === 404 ? 'Este telemóvel não está registado. Desliga e volta a ativar os avisos.' : 'Não deu para enviar o teste. Tenta outra vez.',
+        r.ok || r.status === 429 || r.status === 404 ? undefined : new Error(`avisos ${r.status}: ${await r.text()}`));
     } catch (err) { console.error(err); dizer('Não deu para enviar o teste. Tenta outra vez.', err) }
   }
   async function desligar(){
