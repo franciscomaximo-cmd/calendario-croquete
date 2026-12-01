@@ -1,0 +1,10 @@
+{
+  "name": "testes-avisos",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.2.17",
+    "web-push": "3.6.7"
+  }
+}

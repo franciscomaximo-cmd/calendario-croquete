@@ -123,8 +123,9 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .app .ola h2{font-size:18px}
 .app .warn{padding:6px 10px;margin-bottom:8px;font-size:13px}
 .app .me{flex-wrap:wrap;gap:6px 8px;align-items:center}
-.app .campo{flex:1 1 120px;max-width:320px}
-.app #vista{flex:none;width:auto;max-width:46%}
+.app .campo{flex:1 1 90px;max-width:320px}   /* nome, vista, ⇄ e 🔔 cabem numa linha a 390 px */
+.app #vista{flex:none;width:auto;max-width:40%}
+@media(max-width:359px){.app #vista{max-width:none}}   /* ecrãs muito estreitos: a vista inteira; o ⇄ e o sino descem juntos */
 .app .best{margin:8px 0 6px;padding:6px 0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
 .app .best .t{font-size:17px;flex:none;text-wrap:nowrap}
 .app .best.empty .t{font-size:15px;font-family:var(--font);font-weight:600;color:var(--mute)}
@@ -132,6 +133,37 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .app .best .t a{text-underline-offset:4px}
 .app .best .s{margin:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .app .best .top3{display:none}
+.app .best{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px}   /* melhor dia numa linha; o botão de copiar por baixo */
+.app .best .copiar,.app .best .copia-mao{grid-column:1/-1;justify-self:start}
+.copiar{font-size:14px;font-weight:600;color:var(--ink);min-height:36px}
+.copia-mao{width:100%;margin-top:4px;white-space:normal;font-size:14px;color:var(--mute)}
+.copia-mao p{margin:0 0 4px}
+/* Avisos: sino na linha do nome, painel (dialog) e faixa do iPhone */
+.sino{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.sino svg,.faixa-fechar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.faixa{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px;font-weight:600}
+.faixa[hidden]{display:none}
+.faixa span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.faixa .linkbtn{flex:none;font-size:14px;font-weight:600}
+.faixa-fechar{flex:none;width:44px;height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center;cursor:pointer}
+.avisos{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:4px 16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 12px 40px rgb(0 0 0/.25)}
+.avisos::backdrop{background:rgb(15 16 32/.45)}
+.avisos-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.avisos-cab h2{font:700 18px/1.2 var(--display)}
+.avisos p{margin:8px 0;font-size:15px;line-height:1.45}
+.avisos .nota{font-size:14px;color:var(--mute)}
+.avisos .passos{margin:8px 0;padding-left:22px;font-size:15px;line-height:1.5}
+.avisos .passos li{margin:4px 0}
+.avisos .btn{margin-top:4px}
+.interruptores{display:grid;gap:2px;margin-top:4px}
+.interruptor{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
+.interruptor input{flex:none;width:22px;height:22px;margin:0}
+.interruptor label{flex:1;display:grid;font-size:15px;font-weight:600;cursor:pointer;padding:6px 0}
+.interruptor small{font-size:13px;font-weight:400;color:var(--mute)}
+.avisos-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:8px}
+.avisos-msg{min-height:1.4em;font-weight:600;color:var(--ink)}
+.avisos-msg:empty{margin:0;min-height:0}
+.copia-mao textarea{width:100%;font:14px/1.4 var(--font);padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink);white-space:pre-wrap;resize:vertical}
 .app .status:not(.erro){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* "N pessoas no grupo…" só para o leitor de ecrã; erros à vista */
 .app .status{margin:0 0 6px}
 .app .lombada{flex:none;height:22px}
