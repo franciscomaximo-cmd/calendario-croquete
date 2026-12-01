@@ -16,7 +16,7 @@
   const cab = { apikey: CHAVE_ANON, Authorization: 'Bearer ' + CHAVE_ANON, 'Content-Type': 'application/json' };
   async function rpc(fn, corpo){
     const r = await fetch(`${URL_SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: cab, body: JSON.stringify(corpo) });
-    if (!r.ok) throw new Error(await r.text());
+    if (!r.ok) throw new Error(`${fn} ${r.status}: ${await r.text()}`);
     return r.status === 204 ? null : r.json();
   }
   const funcao = (acao, corpo) => fetch(`${URL_SB}/functions/v1/avisos?acao=${acao}`,
@@ -47,7 +47,15 @@
     atual = null;
     return 'pode-ativar';
   }
-  const dizer = t => { msg.textContent = t };
+  // com err: por baixo da frase, o erro real (para a pessoa o poder copiar e enviar)
+  const dizer = (t, err) => {
+    msg.textContent = t;
+    if (!err) return;
+    const d = document.createElement('small');
+    d.className = 'avisos-erro';
+    d.textContent = `${err.passo ? '[' + err.passo + '] ' : ''}${err.name || 'Erro'}: ${err.message || err}`.slice(0, 400);
+    msg.append(d);
+  };
   const INTERRUPTORES = [
     ['lembrete', 'av-lembrete', 'Lembrete ao domingo', 'às 19h, se ainda não marcaste a semana seguinte'],
     ['bom_dia', 'av-bom-dia', 'Quando um dia fica bom', 'quando quase todos estão livres (não se estiveres Ocupado)'],
@@ -83,32 +91,40 @@
   async function abrir(){
     dizer('');
     if (!dlg.open) dlg.showModal();
-    try { await mostrar(await estado()) } catch (err) { console.error(err); await mostrar('pode-ativar'); dizer('Não deu para ver o estado dos avisos. Tenta outra vez.') }
+    try { await mostrar(await estado()) } catch (err) { console.error(err); await mostrar('pode-ativar'); dizer('Não deu para ver o estado dos avisos. Tenta outra vez.', err) }
   }
 
   // ---- ações ----
   async function ativar(){
     dizer('');
+    let passo = 'permissão';
     try {
       const perm = await Notification.requestPermission();   // tem de ser a primeira coisa depois do toque (o iPhone exige)
       if (perm !== 'granted') return mostrar(perm === 'denied' ? 'recusado' : 'pode-ativar');
+      passo = 'service worker';
       const reg = await navigator.serviceWorker.register('sw.js');
-      const { chave } = await (await funcao('chave')).json();
+      passo = 'chave';
+      const r = await funcao('chave');
+      if (!r.ok) throw new Error(`avisos ${r.status}: ${await r.text()}`);
+      const { chave } = await r.json();
+      passo = 'subscrição';
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: paraBytes(chave) });
+      passo = 'guardar';
       const prefs = { lembrete: true, bom_dia: true, resumo: false };
       await guardar(sub, prefs);
       atual = { sub, prefs }; await mostrar('ativo'); dizer('Avisos ligados neste telemóvel.');
     } catch (err) {
       console.error(err);
+      try { err.passo = passo } catch (_) {}
       dizer(/pessoa não existe/.test(err.message) ? 'Marca primeiro um dia (ou espera uns segundos que o teu nome fique guardado) e tenta outra vez.'
-        : 'Não deu para ligar os avisos. Tenta outra vez.');
+        : 'Não deu para ligar os avisos. Tenta outra vez.', err);
     }
   }
   async function mudarPref(input){
     const k = input.dataset.pref, antes = atual.prefs[k];
     atual.prefs = { ...atual.prefs, [k]: input.checked };
     try { await guardar(atual.sub, atual.prefs); dizer('') }
-    catch (err) { console.error(err); atual.prefs = { ...atual.prefs, [k]: antes }; input.checked = antes; dizer('Não deu para guardar. Tenta outra vez.') }
+    catch (err) { console.error(err); atual.prefs = { ...atual.prefs, [k]: antes }; input.checked = antes; dizer('Não deu para guardar. Tenta outra vez.', err) }
   }
   async function testar(){
     const j = atual.sub.toJSON();
@@ -116,14 +132,14 @@
       const r = await funcao('teste', { endpoint: j.endpoint, auth: j.keys.auth });
       dizer(r.ok ? 'Aviso de teste enviado.' : r.status === 429 ? 'Já enviaste 3 testes nesta hora.'
         : r.status === 404 ? 'Este telemóvel não está registado. Desliga e volta a ativar os avisos.' : 'Não deu para enviar o teste. Tenta outra vez.');
-    } catch (err) { console.error(err); dizer('Não deu para enviar o teste. Tenta outra vez.') }
+    } catch (err) { console.error(err); dizer('Não deu para enviar o teste. Tenta outra vez.', err) }
   }
   async function desligar(){
     try {
       await rpc('avisos_apagar', { p_endpoint: atual.sub.endpoint });
       await atual.sub.unsubscribe();
       atual = null; await mostrar('pode-ativar'); dizer('Avisos desligados neste telemóvel.');
-    } catch (err) { console.error(err); dizer('Não deu para desligar. Tenta outra vez.') }
+    } catch (err) { console.error(err); dizer('Não deu para desligar. Tenta outra vez.', err) }
   }
   // trocar de nome ou de vista: a subscrição deste telemóvel acompanha
   async function acompanhar(){
