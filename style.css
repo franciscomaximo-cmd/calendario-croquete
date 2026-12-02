@@ -229,6 +229,8 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .ideias>.linkbtn{justify-self:start}
 .ideia-acoes{display:flex;flex-wrap:wrap;gap:0 12px}
 .ideia-form{display:grid;gap:6px}
+.ideia-form-t{margin:0;font-size:14px;font-weight:700;color:var(--ideiaink)}
+.ideia-form-t:focus{outline:none}
 .ideia-form label{font-size:13px;font-weight:600;color:var(--ink)}
 .ideia-form input{font-size:15px}
 .ideia-form .botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

@@ -79,7 +79,9 @@ function chave(){
 }
 function ideiaFormHtml(k){
   const r = ideiaRascunho, id = 'ideia-' + k;
-  return `<form class="ideia-form" data-k="${k}">
+  // título focável: ao abrir, o foco vai para aqui (o leitor de ecrã anuncia-o) e o teclado só abre ao tocar no campo
+  return `<form class="ideia-form" data-k="${k}" aria-labelledby="${id}-titulo">
+    <p class="ideia-form-t" id="${id}-titulo" tabindex="-1">${r.id ? 'Editar ideia' : 'Nova ideia'}</p>
     <label for="${id}-t">O quê?</label><input type="text" id="${id}-t" name="texto" maxlength="80" required value="${esc(r.texto)}" placeholder="ex.: beber minis e comer bananas" autocomplete="off" enterkeyhint="next">
     <label for="${id}-o">Onde? (opcional)</label><input type="text" id="${id}-o" name="onde" maxlength="60" value="${esc(r.onde)}" placeholder="ex.: junto à linha férrea" autocomplete="off" enterkeyhint="done">
     <div class="botoes"><button type="submit">Guardar</button><button type="button" class="linkbtn" data-ideia-cancelar="${k}">Cancelar</button></div></form>`;
@@ -196,11 +198,11 @@ function render(){
   const ativo = document.activeElement;
   const rascunho = ativo && ativo.classList.contains('nota-in') ? { k: ativo.dataset.k, v: ativo.value, a: ativo.selectionStart, b: ativo.selectionEnd } : null;
   const folhaFoco = ativo && ativo.classList.contains('folha') ? ativo.dataset.i : null;   // foco no teclado fica na folha refeita
-  const campoIdeia = ativo && ativo.closest && ativo.closest('.ideia-form') ? { n: ativo.name, a: ativo.selectionStart, b: ativo.selectionEnd } : null;   // o texto vem do ideiaRascunho
+  const campoIdeia = ativo && ativo.closest && ativo.closest('.ideia-form') ? { n: ativo.name, t: ativo.classList.contains('ideia-form-t'), a: ativo.selectionStart, b: ativo.selectionEnd } : null;   // o texto vem do ideiaRascunho
   aRedesenhar = true;
   try { desenhar() } finally { aRedesenhar = false }
-  const ci = campoIdeia && ideiaRascunho && document.querySelector(`.ideia-form[data-k="${ideiaRascunho.k}"] input[name="${campoIdeia.n}"]`);
-  if (ci) { ci.focus({ preventScroll: true }); ci.setSelectionRange(campoIdeia.a, campoIdeia.b) }
+  const ci = campoIdeia && ideiaRascunho && document.querySelector(`.ideia-form[data-k="${ideiaRascunho.k}"] ${campoIdeia.t ? '.ideia-form-t' : `input[name="${campoIdeia.n}"]`}`);
+  if (ci) { ci.focus({ preventScroll: true }); if (!campoIdeia.t) ci.setSelectionRange(campoIdeia.a, campoIdeia.b) }
   if (folhaFoco !== null) { const f = document.querySelector(`#weeks > .folha[data-i="${folhaFoco}"]`); if (f) f.focus({ preventScroll: true }) }
   const i = rascunho && document.querySelector(`.nota-in[data-k="${rascunho.k}"]`);
   if (i) { i.value = rascunho.v; i.focus({ preventScroll: true }); i.setSelectionRange(rascunho.a, rascunho.b) }
@@ -459,7 +461,7 @@ document.addEventListener('click', e => {
   if (ifc) { const k = ifc.dataset.ideiasFechar; ideiasAbertas.delete(k); if (ideiaRascunho && ideiaRascunho.k === k) ideiaRascunho = null; atualizarIdeias(k, '.ideias-btn'); return }
   const inv = e.target.closest('[data-ideia-nova]');
   // um formulário de cada vez: o do outro dia fecha-se, senão o que lá se escrevesse ia para este
-  const abrirForm = r => { const antes = ideiaRascunho && ideiaRascunho.k; ideiaRascunho = r; if (antes && antes !== r.k) atualizarIdeias(antes); atualizarIdeias(r.k, 'input[name=texto]') };
+  const abrirForm = r => { const antes = ideiaRascunho && ideiaRascunho.k; ideiaRascunho = r; if (antes && antes !== r.k) atualizarIdeias(antes); atualizarIdeias(r.k, '.ideia-form-t') };
   if (inv) { const k = inv.dataset.ideiaNova; ideiasAbertas.add(k); abrirForm({ k, id: null, texto: '', onde: '' }); return }
   const ied = e.target.closest('[data-ideia-editar]');
   if (ied) {
