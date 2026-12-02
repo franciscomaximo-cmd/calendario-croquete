@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ideias: cores</title>
+<style>
+/* tokens copiados do style.css do site */
+.claro{color-scheme:light}.escuro{color-scheme:dark}
+.tema{--bg:light-dark(#ffffff,#0f1020);--surface:light-dark(#f4f1fd,#181a2e);--line:light-dark(#e4e0f0,#2a2c44);
+--ink:light-dark(#131627,#f2f0fb);--mute:light-dark(#565a6e,#b3b1c8);--edge:light-dark(#858aa0,#7c7c96);
+--brand:light-dark(#6f00fd,#a983ff);--yes:light-dark(#0a4230,#1f7a55);--yesink:#fff;--maybe:light-dark(#ffd21f,#f2c94c);--maybeink:#131627;--maybeedge:light-dark(#8a6a00,#f2c94c);
+--no:light-dark(#c62828,#d32f2f);--noink:#fff;
+background:var(--bg);color:var(--ink);padding:16px;border-radius:12px}
+/* três candidatos para as ideias */
+.A{--ideia:light-dark(#e3effd,#132a45);--ideiaink:light-dark(#0b3d73,#a9cdfb);--ideiaedge:light-dark(#5b8fd0,#3f73b5)}
+.B{--ideia:transparent;--ideiaink:light-dark(#0d5aa7,#8cc0ff);--ideiaedge:light-dark(#0d5aa7,#8cc0ff)}
+.C{--ideia:light-dark(#d7f0ff,#0f3247);--ideiaink:light-dark(#00466e,#9fdcff);--ideiaedge:light-dark(#0a7bbf,#37a6e6)}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#ddd;padding:16px}
+h1{font-size:20px;margin:0 0 4px}.sub{margin:0 0 16px;color:#333}
+.grelha{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.col h2{font-size:16px;margin:0 0 8px}
+.day{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-bottom:12px;max-width:340px}
+.day.top{background:var(--surface);box-shadow:inset 0 0 0 2px var(--brand)}
+.dname{font:700 16px/1.2 system-ui;display:flex;flex-direction:column}.dname .n{color:var(--mute);font-weight:500;font-size:14px}
+.day.top .dname::after{content:"Melhor dia";color:var(--brand);font-size:12px;font-weight:700;margin-top:2px}
+.who{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:13px;font-weight:600;padding:1px 8px;border-radius:6px}
+.chip.y{background:var(--yes);color:var(--yesink)}.chip.m{background:var(--maybe);color:var(--maybeink);box-shadow:inset 0 0 0 1px var(--maybeedge)}.chip.n{background:var(--no);color:var(--noink)}.chip.n .nm{text-decoration:line-through}.chip .nt{font-weight:500}
+/* ideias */
+.ideias-btn{align-self:flex-start;font:600 14px system-ui;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--ideiaedge);background:var(--ideia);color:var(--ideiaink);cursor:pointer}
+.ideias{display:grid;gap:6px;border-left:3px solid var(--ideiaedge);background:var(--ideia);border-radius:0 8px 8px 0;padding:8px 10px;color:var(--ideiaink);font-size:14px}
+.ideias .t{font-weight:700;font-size:13px}
+.ideia b{color:var(--ink)}
+.ideia .onde,.ideia .quem{color:var(--ideiaink)}
+.ideia .ja{color:var(--mute);font-style:italic;font-size:13px}
+.mais{font:600 14px system-ui;color:var(--ideiaink);text-decoration:underline;background:none;border:0;padding:0;min-height:32px;text-align:left}
+</style></head><body>
+<h1>Ideias nos dias: três tons de azul</h1>
+<p class="sub">Cada coluna é um candidato. Em cima: tema claro; em baixo: escuro. Em cada tema: um dia normal (ideias fechadas) e o Melhor dia (ideias abertas).</p>
+<div class="grelha" id="g"></div>
+<template id="t">
+  <div class="day"><div class="dname">Sábado <span class="n">12 dez</span></div>
+    <div class="who"><span class="chip y">Ana</span><span class="chip y">Zé</span><span class="chip m">Marta</span><span class="chip n"><span class="nm">Rui</span><span class="nt"> · jantar de anos</span></span></div>
+    <button class="ideias-btn">💡 2 ideias</button></div>
+  <div class="day top"><div class="dname">Sábado <span class="n">12 dez</span></div>
+    <div class="who"><span class="chip y">Ana</span><span class="chip y">Zé</span><span class="chip m">Marta</span><span class="chip n"><span class="nm">Rui</span><span class="nt"> · jantar de anos</span></span></div>
+    <div class="ideias"><div class="t">💡 Ideias</div>
+      <div class="ideia"><b>Croquetes e imperiais</b> <span class="onde">· 📍 Cervejaria do Largo</span><br><span class="quem">Ana</span></div>
+      <div class="ideia"><b>Piquenique se não chover</b> <span class="onde">· 📍 Parque da Cidade</span><br><span class="quem">Rui</span> <span class="ja">· Rui já não pode</span></div>
+      <button class="mais">+ Dar uma ideia</button></div></div>
+</template>
+<script>
+const nomes={A:'A · azul claro (fundo suave)',B:'B · azul só no contorno',C:'C · azul céu'};
+for(const k of ['A','B','C']){const col=document.createElement('div');col.className='col';col.innerHTML=`<h2>${nomes[k]}</h2>`;
+ for(const t of ['claro','escuro']){const d=document.createElement('div');d.className=`tema ${t} ${k}`;d.style.marginBottom='12px';d.append(document.getElementById('t').content.cloneNode(true));col.append(d)}
+ document.getElementById('g').append(col)}
+</script></body></html>

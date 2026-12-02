@@ -16,6 +16,10 @@ let notaAberta = null;   // dia com o campo "Porquê?" aberto: só um de cada ve
 let temNota = true;      // false se a coluna "nota" ainda não existir no Supabase (nota.sql por correr)
 let sb = null;
 let souNovo = false;  // escolheu "Sou novo no grupo" (ou tocou num dia): não mostrar o "Quem és tu?"
+let ideias = {};      // dia -> [{ id, pessoa_id, texto, onde, criado_em }], das mais antigas para as mais novas
+let temIdeias = true; // false se a tabela "ideias" ainda não existir no Supabase (ideias.sql por correr)
+const ideiasAbertas = new Set();   // dias com as ideias abertas (o melhor dia abre sozinho)
+let ideiaRascunho = null;          // ideia a ser escrita: { k, id (null = nova), texto, onde }; sobrevive aos redesenhos
 
 // Identidade: um id aleatório guardado neste browser
 const store = {
@@ -37,7 +41,8 @@ const avisar = (nome, detail) => document.dispatchEvent(new CustomEvent(nome, { 
 const nameOf = id => (pessoas[id] && pessoas[id].trim()) || 'Sem nome';
 const mine = () => disp[myId] || (disp[myId] = {});
 // Texto escrito por pessoas: espaços juntos, sem pontas, no máximo 40 caracteres (contados como o Postgres)
-const limpaNota = s => Array.from(String(s || '').replace(/\s+/g, ' ').trim()).slice(0, 40).join('').trim();
+const limpa = (s, n) => Array.from(String(s || '').replace(/\s+/g, ' ').trim()).slice(0, n).join('').trim();
+const limpaNota = s => limpa(s, 40);
 const notaDe = (id, k) => limpaNota((notas[id] || {})[k]);
 const poeNota = (k, t) => { const n = notas[myId] || (notas[myId] = {}); if (t) n[k] = t; else delete n[k] };
 const rotulo = k => { const d = new Date(k+'T00:00'); return DIAS[(d.getDay()+6)%7].toLowerCase()+', '+fmt(d) };
@@ -62,6 +67,88 @@ function chipHtml(a, k){
     + (nota ? `<span class="nt" aria-hidden="true"> · ${esc(nota)}</span>` : '')
     + `<span class="vh"> (${LABEL[a.v].toLowerCase()}${nota ? ': '+esc(nota) : ''})</span></span>`;
 }
+// ---- Ideias do dia (o quê e onde), de quem está Livre ou Talvez ----
+// Chave secreta deste telemóvel: o Supabase só deixa editar ou apagar uma ideia com a chave de quem a deu
+function chave(){
+  let c = store.get('fds_chave');
+  if (!/^[0-9a-f]{64}$/.test(c || '')) {
+    c = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+    store.set('fds_chave', c);
+  }
+  return c;
+}
+function ideiaFormHtml(k){
+  const r = ideiaRascunho, id = 'ideia-' + k;
+  return `<form class="ideia-form" data-k="${k}">
+    <label for="${id}-t">O quê?</label><input type="text" id="${id}-t" name="texto" maxlength="80" required value="${esc(r.texto)}" placeholder="ex.: croquetes e imperiais" autocomplete="off" enterkeyhint="next">
+    <label for="${id}-o">Onde? (opcional)</label><input type="text" id="${id}-o" name="onde" maxlength="60" value="${esc(r.onde)}" placeholder="ex.: Cervejaria do Largo" autocomplete="off" enterkeyhint="done">
+    <div class="botoes"><button type="submit">Guardar</button><button type="button" class="linkbtn" data-ideia-cancelar="${k}">Cancelar</button></div></form>`;
+}
+// topo = é o melhor dia: as ideias ficam abertas e sem "Fechar"
+function ideiasHtml(k, topo){
+  if (!temIdeias) return '';
+  const lista = ideias[k] || [];
+  const form = !!ideiaRascunho && ideiaRascunho.k === k;
+  const podeDar = (mine()[k] === 'y' || mine()[k] === 'm') && lista.filter(i => i.pessoa_id === myId).length < 3;
+  if (!lista.length && !podeDar && !form) return '';
+  const quando = `<span class="vh"> para ${rotulo(k)}</span>`;
+  if (!(topo || form || ideiasAbertas.has(k))) return lista.length
+    ? `<button type="button" class="ideias-btn" data-ideias="${k}" aria-expanded="false">💡 ${lista.length} ${lista.length === 1 ? 'ideia' : 'ideias'}${quando}</button>`
+    : `<button type="button" class="ideias-btn" data-ideia-nova="${k}">💡 Dar uma ideia${quando}</button>`;
+  const itens = lista.map(i => {
+    if (form && ideiaRascunho.id === i.id) return ideiaFormHtml(k);
+    const id = esc(i.id);
+    return `<div class="ideia" data-id="${id}"><b>${esc(i.texto)}</b>${i.onde ? ` · <span class="onde">📍 ${esc(i.onde)}</span>` : ''}
+      <br><span class="quem">${esc(nameOf(i.pessoa_id))}</span>${(disp[i.pessoa_id] || {})[k] === 'n' ? '<span class="ja"> · já não pode</span>' : ''}
+      ${i.pessoa_id === myId ? `<span class="ideia-acoes"><button type="button" class="linkbtn mini" data-ideia-editar="${id}" data-k="${k}">editar</button><button type="button" class="linkbtn mini" data-ideia-apagar="${id}">apagar</button></span>` : ''}</div>`;
+  }).join('');
+  const nova = form && !ideiaRascunho.id ? ideiaFormHtml(k) : podeDar && !form ? `<button type="button" class="linkbtn" data-ideia-nova="${k}">+ Dar uma ideia</button>` : '';
+  const fechar = topo ? '' : `<button type="button" class="linkbtn" data-ideias-fechar="${k}" aria-expanded="true">Fechar</button>`;
+  return `<div class="ideias" id="ideias-${k}"><p class="t">💡 Ideias</p>${itens}${nova}${fechar}</div>`;
+}
+// Só troca as ideias desse dia (como o motivo): um render completo perdia o toque
+function atualizarIdeias(k, focar){
+  const s = document.querySelector(`.ideias-slot[data-k="${k}"]`);
+  if (s) s.innerHTML = ideiasHtml(k, !!melhorAtual && melhorAtual.k === k);
+  const f = focar && s && s.querySelector(focar); if (f) f.focus();
+}
+let aGuardarIdeia = false;   // dois toques seguidos em Guardar não criam a ideia duas vezes
+async function guardarIdeia(){
+  const r = ideiaRascunho; if (!r || aGuardarIdeia) return;
+  const texto = limpa(r.texto, 80), onde = limpa(r.onde, 60);
+  if (!texto) return toast('Escreve a ideia.', true);
+  if (!sb) return toast('Sem Supabase: as ideias não ficam guardadas.', true);
+  aGuardarIdeia = true;
+  let error;
+  try {
+    if (!r.id && !(await ensurePessoa())) return;
+    ({ error } = r.id
+      ? await sb.rpc('ideia_editar', { p_id: r.id, p_chave: chave(), p_texto: texto, p_onde: onde || null })
+      : await sb.rpc('ideia_criar', { p_pessoa: myId, p_chave: chave(), p_dia: r.k, p_texto: texto, p_onde: onde || null }));
+  } finally { aGuardarIdeia = false }
+  if (error) return toast(error.code === 'P0001' ? error.message : erroPt('guardar a ideia', error), true);   // P0001: frase do ideias.sql
+  if (ideiaRascunho === r) ideiaRascunho = null;
+  ideiasAbertas.add(r.k);
+  toast('Ideia guardada.');
+  carregar().catch(err => status('Erro a atualizar: '+(err.message || err), true));
+}
+async function apagarIdeia(id){
+  if (!sb) return;
+  const { error } = await sb.rpc('ideia_apagar', { p_id: id, p_chave: chave() });
+  if (error) return toast(error.code === 'P0001' ? error.message : erroPt('apagar a ideia', error), true);
+  if (ideiaRascunho && ideiaRascunho.id === id) ideiaRascunho = null;
+  toast('Ideia apagada.');
+  carregar().catch(err => status('Erro a atualizar: '+(err.message || err), true));
+}
+document.addEventListener('input', e => {
+  const f = ideiaRascunho && e.target.closest && e.target.closest('.ideia-form');
+  if (f && f.dataset.k === ideiaRascunho.k) ideiaRascunho[e.target.name] = e.target.value;
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('.ideia-form'); if (!f) return;
+  e.preventDefault(); if (ideiaRascunho && f.dataset.k === ideiaRascunho.k) guardarIdeia();
+});
+
 // Só troca o bloco do motivo (e a tua etiqueta) desse dia: um render completo substituía o botão em que se tocou a seguir e o clique perdia-se
 function atualizarMotivo(k){
   const m = document.querySelector(`#d-${k} .motivo`);
@@ -109,8 +196,11 @@ function render(){
   const ativo = document.activeElement;
   const rascunho = ativo && ativo.classList.contains('nota-in') ? { k: ativo.dataset.k, v: ativo.value, a: ativo.selectionStart, b: ativo.selectionEnd } : null;
   const folhaFoco = ativo && ativo.classList.contains('folha') ? ativo.dataset.i : null;   // foco no teclado fica na folha refeita
+  const campoIdeia = ativo && ativo.closest && ativo.closest('.ideia-form') ? { n: ativo.name, a: ativo.selectionStart, b: ativo.selectionEnd } : null;   // o texto vem do ideiaRascunho
   aRedesenhar = true;
   try { desenhar() } finally { aRedesenhar = false }
+  const ci = campoIdeia && ideiaRascunho && document.querySelector(`.ideia-form[data-k="${ideiaRascunho.k}"] input[name="${campoIdeia.n}"]`);
+  if (ci) { ci.focus({ preventScroll: true }); ci.setSelectionRange(campoIdeia.a, campoIdeia.b) }
   if (folhaFoco !== null) { const f = document.querySelector(`#weeks > .folha[data-i="${folhaFoco}"]`); if (f) f.focus({ preventScroll: true }) }
   const i = rascunho && document.querySelector(`.nota-in[data-k="${rascunho.k}"]`);
   if (i) { i.value = rascunho.v; i.focus({ preventScroll: true }); i.setSelectionRange(rascunho.a, rascunho.b) }
@@ -140,7 +230,7 @@ function desenhar(){
         <div class="who">${ans.map(a => chipHtml(a, k)).join('')}</div>
         ${past ? '' : `<div class="pick" role="group" aria-label="A tua disponibilidade, ${name} ${fmt(d)}">
           ${['y','m','n'].map(v => `<button type="button" class="${v}" data-k="${k}" data-v="${v}" aria-pressed="${my===v}"><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>${LABEL[v]}</button>`).join('')}
-        </div>${motivoHtml(k)}`}</div>`;
+        </div>${motivoHtml(k)}<div class="ideias-slot" data-k="${k}">${ideiasHtml(k, false)}</div>`}</div>`;
     }).join('');
     const title = wi===0 ? 'Esta semana' : wi===1 ? 'Próxima semana' : 'Semana de '+fmt(seg);
     const range = wi < 2 ? `${fmt(seg)} – ${fmt(dom)}` : `até ${fmt(dom)}`;
@@ -166,6 +256,7 @@ function desenhar(){
       ${cands.length > 1 ? `<p class="top3"><b>Também dá:</b> ${cands.slice(1,3).map(c =>
         `<a href="#d-${c.k}">${c.name}, ${fmt(c.d)}</a> (${conta(c)})`).join(' · ')}</p>` : ''}${BOTAO_COPIAR}`;
     const el = document.querySelector(`.day[data-k="${best.k}"]`); if (el) el.classList.add('top');
+    atualizarIdeias(best.k);   // no melhor dia as ideias ficam abertas
   } else {
     b.className = 'best empty';
     // curto: numa linha; a explicação só enquanto ninguém marcou nada
@@ -326,7 +417,7 @@ function serComo(id, nome){
   avisar('croquetada:pessoa', { id, nome: (nome || '').trim() });
   $('#nickdica').hidden = true; $('#nick').removeAttribute('aria-invalid');
   dupId = undefined; $('#nickdup').hidden = true;
-  notaAberta = null;
+  notaAberta = null; ideiaRascunho = null;
   render();
 }
 function trocarPara(id){
@@ -361,6 +452,25 @@ document.addEventListener('click', e => {
     const i = document.querySelector(`.nota-in[data-k="${notaAberta}"]`); if (i) i.focus();
     return;
   }
+  // ideias: abrir, fechar, dar, editar, apagar (com confirmação no aviso), cancelar
+  const ia = e.target.closest('[data-ideias]');
+  if (ia) { ideiasAbertas.add(ia.dataset.ideias); atualizarIdeias(ia.dataset.ideias, '.ideia a, .ideia button, [data-ideia-nova], [data-ideias-fechar]'); return }
+  const ifc = e.target.closest('[data-ideias-fechar]');
+  if (ifc) { const k = ifc.dataset.ideiasFechar; ideiasAbertas.delete(k); if (ideiaRascunho && ideiaRascunho.k === k) ideiaRascunho = null; atualizarIdeias(k, '.ideias-btn'); return }
+  const inv = e.target.closest('[data-ideia-nova]');
+  // um formulário de cada vez: o do outro dia fecha-se, senão o que lá se escrevesse ia para este
+  const abrirForm = r => { const antes = ideiaRascunho && ideiaRascunho.k; ideiaRascunho = r; if (antes && antes !== r.k) atualizarIdeias(antes); atualizarIdeias(r.k, 'input[name=texto]') };
+  if (inv) { const k = inv.dataset.ideiaNova; ideiasAbertas.add(k); abrirForm({ k, id: null, texto: '', onde: '' }); return }
+  const ied = e.target.closest('[data-ideia-editar]');
+  if (ied) {
+    const k = ied.dataset.k, i = (ideias[k] || []).find(x => x.id === ied.dataset.ideiaEditar);
+    if (i) abrirForm({ k, id: i.id, texto: i.texto, onde: i.onde || '' });
+    return;
+  }
+  const iap = e.target.closest('[data-ideia-apagar]');
+  if (iap) { const id = iap.dataset.ideiaApagar; toast('Apagar esta ideia?', false, { label: 'Apagar', fn: () => apagarIdeia(id) }); return }
+  const icn = e.target.closest('[data-ideia-cancelar]');
+  if (icn) { ideiaRascunho = null; atualizarIdeias(icn.dataset.ideiaCancelar); return }
   const bt = e.target.closest('.pick button');
   if (bt) { setDia(bt.dataset.k, bt.dataset.v); return }
   if (e.target.id === 'copiar') { copiarResumo(); return }
@@ -387,11 +497,17 @@ $('#vista').addEventListener('change', e => {
 // ---- Leitura e tempo real ----
 async function carregar(){
   const desde = iso(mondays(1)[0]);
-  const [p, d] = await Promise.all([
+  const [p, d, ii] = await Promise.all([
     sb.from('pessoas').select('id,nome'),
-    sb.from('disponibilidade').select('*').gte('dia', desde)   // '*': não falha se a coluna "nota" ainda não existir
+    sb.from('disponibilidade').select('*').gte('dia', desde),   // '*': não falha se a coluna "nota" ainda não existir
+    sb.from('ideias').select('id,dia,pessoa_id,texto,onde,criado_em').gte('dia', desde).order('criado_em')
   ]);
   if (p.error || d.error) throw (p.error || d.error);
+  // tabela das ideias ainda por criar (ideias.sql): o site funciona sem ideias
+  const semTabela = ii.error && (ii.error.code === 'PGRST205' || ii.error.code === '42P01');
+  if (ii.error && !semTabela) throw ii.error;
+  temIdeias = !semTabela;
+  ideias = {}; (ii.data || []).forEach(r => (ideias[r.dia] ||= []).push(r));
   pessoas = {}; p.data.forEach(r => pessoas[r.id] = r.nome || '');
   disp = {}; notas = {};
   d.data.forEach(r => {
@@ -444,5 +560,7 @@ if (!window.supabase || !window.SUPABASE_URL || window.SUPABASE_URL.includes('O-
       if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') status('Tempo real indisponível ('+s+'). Recarrega a página para veres alterações dos outros.', true);
       if (s === 'SUBSCRIBED') recarregar();   // apanha o que mudou enquanto a ligação esteve em baixo
     });
+  // ideias num canal à parte: se o ideias.sql ainda não correu, o erro deste canal não estraga o tempo real das marcações
+  sb.channel('ideias').on('postgres_changes', { event: '*', schema: 'public', table: 'ideias' }, recarregar).subscribe();
 }
 }

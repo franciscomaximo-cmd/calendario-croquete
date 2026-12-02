@@ -5,3 +5,6 @@
 .playwright-mcp/
 tests/avisos/node_modules/
 supabase/.temp/
+# segredos locais: nunca no repositório
+.env
+.env.*

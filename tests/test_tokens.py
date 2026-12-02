@@ -31,6 +31,7 @@ VIOLETA = {  # nome: (claro, escuro), da spec
     'noink': ('#ffffff', '#ffffff'), 'erro': ('#b3261e', '#ff8a80'), 'erroink': ('#ffffff', '#131627'),
     'maybebar': ('#b07d00', '#f2c94c'),
     'verso': ('#eeeaf8', '#1f2238'),   # verso das folhas do bloco (só decoração)
+    'ideia': ('#d7f0ff', '#0f3247'), 'ideiaink': ('#00466e', '#9fdcff'), 'ideiaedge': ('#0a7bbf', '#37a6e6'),   # ideias: azul céu
 }
 REGRAS = [  # (a, b, mínimo)
     ('ink', 'bg', 4.5), ('ink', 'surface', 4.5), ('mute', 'bg', 4.5), ('mute', 'surface', 4.5),
@@ -40,6 +41,8 @@ REGRAS = [  # (a, b, mínimo)
     ('yes', 'maybe', 3), ('yestxt', 'bg', 4.5), ('yestxt', 'surface', 4.5), ('erro', 'bg', 4.5), ('erro', 'surface', 4.5), ('erroink', 'erro', 4.5),
     # barra: os segmentos ficam lado a lado e sobre o fundo da barra (--bg)
     ('yes', 'maybebar', 3), ('maybebar', 'bg', 3), ('maybebar', 'surface', 3),
+    # ideias: texto sobre o fundo azul e contorno sobre os fundos dos dias
+    ('ideiaink', 'ideia', 4.5), ('ink', 'ideia', 4.5), ('mute', 'ideia', 4.5), ('ideiaedge', 'bg', 3), ('ideiaedge', 'surface', 3), ('bg', 'ideiaedge', 4.5),   # texto do botão Guardar
 ]
 
 def main():
@@ -54,7 +57,7 @@ def main():
                 falhas.append(f'{tema}: {a}/{b} = {ratio(t[a], t[b]):.2f} < {m}')
         if 'band' in t and 'bg' in t and tema == 'escuro' and ratio(t['band'], t['bg']) < 2:
             falhas.append(f'escuro: faixa/fundo = {ratio(t["band"], t["bg"]):.2f} < 2')
-    if re.search(r'inset\s+\d+px\s+0\s+0', CSS):
+    if re.search(r'inset\s+\d+px\s+0\s+0', CSS) or re.search(r'border-(left|right):\s*[2-9]px', CSS):
         falhas.append('risca colorida só num lado (side-stripe): usar contorno à volta')
     if 'light-dark(#' in CSS[CSS.index(ROOT) + len(ROOT):]:
         falhas.append('cor escrita à mão fora do :root')

@@ -13,6 +13,7 @@
 --yes:light-dark(#0a4230,#1f7a55);--yesink:#ffffff;--yestxt:light-dark(#0a4230,#5cd6a0);   /* Livre; yestxt = texto verde sobre o fundo */
 --maybe:light-dark(#ffd21f,#f2c94c);--maybeink:#131627;--maybeedge:light-dark(#8a6a00,#f2c94c);--maybebar:light-dark(#b07d00,#f2c94c);--verso:light-dark(#eeeaf8,#1f2238);   /* Talvez; o amarelo precisa de contorno no claro */
 --no:light-dark(#c62828,#d32f2f);--noink:#ffffff;   /* Ocupado */
+--ideia:light-dark(#d7f0ff,#0f3247);--ideiaink:light-dark(#00466e,#9fdcff);--ideiaedge:light-dark(#0a7bbf,#37a6e6);   /* ideias: azul céu, longe dos estados e do violeta */
 --erro:light-dark(#b3261e,#ff8a80);--erroink:light-dark(#ffffff,#131627);
 --display:"Poppins","Poppins fallback",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
@@ -214,6 +215,24 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .nota-lbl{flex-basis:100%;font-size:13px;line-height:1.35;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 .nota-in{font-size:15px}
 @media(min-width:900px){input.nota-in{font-size:14px;padding:8px}}   /* coluna do dia estreita */
+
+/* Ideias do dia: 💡 em azul céu, nunca com o aspeto dos motivos nem o violeta do melhor dia */
+.ideias-slot:empty{display:none}
+.ideias-btn{align-self:flex-start;font:600 14px var(--font);min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--ideiaedge);background:var(--ideia);color:var(--ideiaink);cursor:pointer;max-width:100%}
+.ideias{display:grid;gap:8px;border:1px solid var(--ideiaedge);background:var(--ideia);border-radius:8px;padding:8px 10px;color:var(--ideiaink);font-size:14px}
+.ideias .t{font-weight:700;font-size:13px;margin:0}
+.ideia{overflow-wrap:anywhere;line-height:1.4}
+.ideia b{color:var(--ink);font-weight:600}
+.ideia .onde{color:var(--ideiaink)}
+.ideia .ja{color:var(--mute);font-style:italic;font-size:13px}
+.ideias .linkbtn{color:var(--ideiaink);text-decoration-color:currentColor}
+.ideias>.linkbtn{justify-self:start}
+.ideia-acoes{display:flex;flex-wrap:wrap;gap:0 12px}
+.ideia-form{display:grid;gap:6px}
+.ideia-form label{font-size:13px;font-weight:600;color:var(--ink)}
+.ideia-form input{font-size:15px}
+.ideia-form .botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ideia-form button[type=submit]{font:600 14px var(--font);min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--ideiaedge);background:var(--ideiaedge);color:var(--bg);cursor:pointer}
 .linkbtn.mini{font-size:14px;font-weight:600;color:var(--ink)}
 
 .status{font-size:14px;color:var(--mute);margin:0 0 28px;text-wrap:pretty}
@@ -267,7 +286,7 @@ input[aria-invalid=true]{border-color:var(--erro);border-width:2px}
   .bar{grid-area:bar}
   .pick{grid-area:pick}
   .who{grid-area:who;min-height:0}
-  .motivo{grid-column:1/-1}   /* linha própria só quando existe */
+  .motivo,.ideias-slot{grid-column:1/-1}   /* linha própria só quando existe */
   .who:not(:has(.chip)){display:none}
   .wk header{flex-direction:column;align-items:start;gap:2px}
   .day.past{display:none}
