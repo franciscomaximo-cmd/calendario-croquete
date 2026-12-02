@@ -34,7 +34,7 @@ async function mostrarPainel(sessao){
   const { data: admin, error } = await sb.rpc('is_admin');
   if (error) return status('Falta correr o admin.sql no Supabase ('+error.message+').', true);
   if (!admin) { $('#lista').innerHTML = ''; return status('Esta conta não é admin: o email não está na tabela admins.', true) }
-  carregar();
+  carregar(); carregarIdeias();
 }
 
 async function carregar(){
@@ -93,6 +93,29 @@ async function juntar(p, d){
   if (error) return toast(erroPt('juntar', error), true);
   toast(`Juntado: passaram ${marc(passadas)} para ${nomeDe(d)}.`); carregar();
 }
+
+// Ideias da última semana em diante (precisa do ideias.sql; sem ele, a secção fica a dizê-lo)
+async function carregarIdeias(){
+  const desde = new Date(); desde.setDate(desde.getDate() - 7);
+  const { data: rows, error } = await sb.from('ideias').select('id,dia,texto,onde,pessoas(nome)')
+    .gte('dia', desde.toISOString().slice(0, 10)).order('dia').order('criado_em');
+  const ul = $('#ideias-lista');
+  if (error) return ul.innerHTML = `<li class="pessoa">${esc(erroPt('carregar as ideias', error))}</li>`;
+  ul.innerHTML = rows.map(i => `<li class="pessoa linha" data-id="${esc(i.id)}">
+      <p class="meta">${data(i.dia + 'T12:00')} · <b>${esc(i.texto)}</b>${i.onde ? ' · 📍 ' + esc(i.onde) : ''} · ${esc(nomeDe(i.pessoas || { nome: '' }))}</p>
+      <button class="sec perigo" type="button" data-a="apagar-ideia">Apagar</button>
+    </li>`).join('') || '<li class="pessoa">Ainda não há ideias.</li>';
+}
+async function apagarIdeia(id){
+  if (!confirm('Apagar esta ideia? Não dá para desfazer.')) return;
+  const { data: r, error } = await sb.from('ideias').delete().eq('id', id).select('id');
+  if (error || !r.length) return toast(error ? erroPt('apagar a ideia', error) : 'Sem permissão para apagar a ideia.', true);
+  toast('Ideia apagada.'); carregarIdeias();
+}
+$('#ideias-lista').addEventListener('click', e => {
+  const bt = e.target.closest('button[data-a="apagar-ideia"]');
+  if (bt) apagarIdeia(bt.closest('li').dataset.id);
+});
 
 $('#lista').addEventListener('submit', e => {
   e.preventDefault();
@@ -206,7 +229,7 @@ $('#login').addEventListener('submit', async e => {
   if (error) { erro.textContent = error.status === 400 ? 'Email ou password errados.' : erroPt('entrar', error); erro.hidden = false; return }
   $('#pass').value = ''; mostrarPainel(r.session);
 });
-$('#sair').addEventListener('click', async () => { await sb.auth.signOut(); pessoas = []; $('#lista').innerHTML = ''; mostrarLogin() });
+$('#sair').addEventListener('click', async () => { await sb.auth.signOut(); pessoas = []; $('#lista').innerHTML = ''; $('#ideias-lista').innerHTML = ''; mostrarLogin() });
 
 if (!window.supabase || !window.SUPABASE_URL || window.SUPABASE_URL.includes('O-TEU-PROJETO')) {
   $('#warn').innerHTML = '<div class="warn">Falta configurar o Supabase em <b>config.js</b>.</div>';
