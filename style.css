@@ -226,6 +226,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .ideia a.onde{color:var(--ideiaink);text-underline-offset:3px}
 .ideia .ja{color:var(--mute);font-style:italic;font-size:13px}
 .ideias .linkbtn{color:var(--ideiaink);text-decoration-color:currentColor}
+.ideias>.linkbtn{justify-self:start}
 .ideia-acoes{display:flex;flex-wrap:wrap;gap:0 12px}
 .ideia-form{display:grid;gap:6px}
 .ideia-form label{font-size:13px;font-weight:600;color:var(--ink)}
@@ -285,7 +286,7 @@ input[aria-invalid=true]{border-color:var(--erro);border-width:2px}
   .bar{grid-area:bar}
   .pick{grid-area:pick}
   .who{grid-area:who;min-height:0}
-  .motivo{grid-column:1/-1}   /* linha própria só quando existe */
+  .motivo,.ideias-slot{grid-column:1/-1}   /* linha própria só quando existe */
   .who:not(:has(.chip)){display:none}
   .wk header{flex-direction:column;align-items:start;gap:2px}
   .day.past{display:none}
