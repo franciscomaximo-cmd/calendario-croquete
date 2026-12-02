@@ -113,17 +113,23 @@ function atualizarIdeias(k, focar){
   if (s) s.innerHTML = ideiasHtml(k, !!melhorAtual && melhorAtual.k === k);
   const f = focar && s && s.querySelector(focar); if (f) f.focus();
 }
+let aGuardarIdeia = false;   // dois toques seguidos em Guardar não criam a ideia duas vezes
 async function guardarIdeia(){
-  const r = ideiaRascunho; if (!r) return;
+  const r = ideiaRascunho; if (!r || aGuardarIdeia) return;
   const texto = limpa(r.texto, 80), onde = limpa(r.onde, 60);
   if (!texto) return toast('Escreve a ideia.', true);
   if (!sb) return toast('Sem Supabase: as ideias não ficam guardadas.', true);
-  if (!r.id && !(await ensurePessoa())) return;
-  const { error } = r.id
-    ? await sb.rpc('ideia_editar', { p_id: r.id, p_chave: chave(), p_texto: texto, p_onde: onde || null })
-    : await sb.rpc('ideia_criar', { p_pessoa: myId, p_chave: chave(), p_dia: r.k, p_texto: texto, p_onde: onde || null });
+  aGuardarIdeia = true;
+  let error;
+  try {
+    if (!r.id && !(await ensurePessoa())) return;
+    ({ error } = r.id
+      ? await sb.rpc('ideia_editar', { p_id: r.id, p_chave: chave(), p_texto: texto, p_onde: onde || null })
+      : await sb.rpc('ideia_criar', { p_pessoa: myId, p_chave: chave(), p_dia: r.k, p_texto: texto, p_onde: onde || null }));
+  } finally { aGuardarIdeia = false }
   if (error) return toast(error.code === 'P0001' ? error.message : erroPt('guardar a ideia', error), true);   // P0001: frase do ideias.sql
-  ideiaRascunho = null; ideiasAbertas.add(r.k);
+  if (ideiaRascunho === r) ideiaRascunho = null;
+  ideiasAbertas.add(r.k);
   toast('Ideia guardada.');
   carregar().catch(err => status('Erro a atualizar: '+(err.message || err), true));
 }
@@ -136,11 +142,12 @@ async function apagarIdeia(id){
   carregar().catch(err => status('Erro a atualizar: '+(err.message || err), true));
 }
 document.addEventListener('input', e => {
-  if (ideiaRascunho && e.target.closest && e.target.closest('.ideia-form')) ideiaRascunho[e.target.name] = e.target.value;
+  const f = ideiaRascunho && e.target.closest && e.target.closest('.ideia-form');
+  if (f && f.dataset.k === ideiaRascunho.k) ideiaRascunho[e.target.name] = e.target.value;
 });
 document.addEventListener('submit', e => {
-  if (!e.target.closest('.ideia-form')) return;
-  e.preventDefault(); guardarIdeia();
+  const f = e.target.closest('.ideia-form'); if (!f) return;
+  e.preventDefault(); if (ideiaRascunho && f.dataset.k === ideiaRascunho.k) guardarIdeia();
 });
 
 // Só troca o bloco do motivo (e a tua etiqueta) desse dia: um render completo substituía o botão em que se tocou a seguir e o clique perdia-se
@@ -452,11 +459,13 @@ document.addEventListener('click', e => {
   const ifc = e.target.closest('[data-ideias-fechar]');
   if (ifc) { const k = ifc.dataset.ideiasFechar; ideiasAbertas.delete(k); if (ideiaRascunho && ideiaRascunho.k === k) ideiaRascunho = null; atualizarIdeias(k, '.ideias-btn'); return }
   const inv = e.target.closest('[data-ideia-nova]');
-  if (inv) { const k = inv.dataset.ideiaNova; ideiaRascunho = { k, id: null, texto: '', onde: '' }; ideiasAbertas.add(k); atualizarIdeias(k, 'input[name=texto]'); return }
+  // um formulário de cada vez: o do outro dia fecha-se, senão o que lá se escrevesse ia para este
+  const abrirForm = r => { const antes = ideiaRascunho && ideiaRascunho.k; ideiaRascunho = r; if (antes && antes !== r.k) atualizarIdeias(antes); atualizarIdeias(r.k, 'input[name=texto]') };
+  if (inv) { const k = inv.dataset.ideiaNova; ideiasAbertas.add(k); abrirForm({ k, id: null, texto: '', onde: '' }); return }
   const ied = e.target.closest('[data-ideia-editar]');
   if (ied) {
     const k = ied.dataset.k, i = (ideias[k] || []).find(x => x.id === ied.dataset.ideiaEditar);
-    if (i) { ideiaRascunho = { k, id: i.id, texto: i.texto, onde: i.onde || '' }; atualizarIdeias(k, 'input[name=texto]') }
+    if (i) abrirForm({ k, id: i.id, texto: i.texto, onde: i.onde || '' });
     return;
   }
   const iap = e.target.closest('[data-ideia-apagar]');
