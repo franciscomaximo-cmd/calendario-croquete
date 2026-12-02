@@ -10,7 +10,7 @@ Um amigo sugeriu que quem está disponível possa propor o que fazer e onde. Hoj
 - **Fechadas por defeito** ("💡 2 ideias", abre ao tocar); **no Melhor dia, abertas**.
 - **Cada um só edita ou apaga as suas**, a sério (chave secreta por telemóvel, verificada no Supabase). **O admin pode apagar qualquer ideia.**
 - Se quem deu a ideia **passar a Ocupado**, a ideia **fica visível** com uma nota discreta "Rui já não pode". Não se esconde nem se apaga sozinha; o autor pode apagá-la.
-- Se a ideia tiver local, **tocar no local abre o Google Maps** com essa pesquisa (`https://www.google.com/maps/search/?api=1&query=<local>`, nova janela).
+- Se a ideia tiver local, aparece como **texto simples** ao lado da ideia ("📍 local"), sem link: todos sabem onde ficam os sítios.
 
 ## Fora do âmbito (para depois)
 - Votos 👍 e a ideia mais votada no aviso de dia bom.
@@ -25,7 +25,7 @@ Um amigo sugeriu que quem está disponível possa propor o que fazer e onde. Hoj
 - Cor: azul céu C — claro `#d7f0ff` fundo / `#00466e` texto / `#0a7bbf` contorno; escuro `#0f3247` / `#9fdcff` / `#37a6e6` (contraste verificado: texto ≥ 8.5:1, contorno ≥ 4.1:1).
 - Proteção a sério com chave por telemóvel; admin apaga qualquer ideia.
 - Votos para depois. Ideia de quem passa a Ocupado fica, com "X já não pode".
-- Local abre o Google Maps.
+- Local só como texto, com 📍 (o link para o Google Maps foi tirado a pedido do dono, depois de testar).
 
 ## Propostas minhas aceites pelo dono
 - Texto 1–80 caracteres, local 1–60 (ou vazio); sem espaços a mais (como os motivos).

@@ -223,7 +223,7 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .ideias .t{font-weight:700;font-size:13px;margin:0}
 .ideia{overflow-wrap:anywhere;line-height:1.4}
 .ideia b{color:var(--ink);font-weight:600}
-.ideia a.onde{color:var(--ideiaink);text-underline-offset:3px}
+.ideia .onde{color:var(--ideiaink)}
 .ideia .ja{color:var(--mute);font-style:italic;font-size:13px}
 .ideias .linkbtn{color:var(--ideiaink);text-decoration-color:currentColor}
 .ideias>.linkbtn{justify-self:start}

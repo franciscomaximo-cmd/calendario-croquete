@@ -77,7 +77,6 @@ function chave(){
   }
   return c;
 }
-const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
 function ideiaFormHtml(k){
   const r = ideiaRascunho, id = 'ideia-' + k;
   return `<form class="ideia-form" data-k="${k}">
@@ -99,7 +98,7 @@ function ideiasHtml(k, topo){
   const itens = lista.map(i => {
     if (form && ideiaRascunho.id === i.id) return ideiaFormHtml(k);
     const id = esc(i.id);
-    return `<div class="ideia" data-id="${id}"><b>${esc(i.texto)}</b>${i.onde ? ` · <a class="onde" href="${MAPS}${encodeURIComponent(i.onde)}" target="_blank" rel="noopener">📍 ${esc(i.onde)}<span class="vh"> (abre o Google Maps)</span></a>` : ''}
+    return `<div class="ideia" data-id="${id}"><b>${esc(i.texto)}</b>${i.onde ? ` · <span class="onde">📍 ${esc(i.onde)}</span>` : ''}
       <br><span class="quem">${esc(nameOf(i.pessoa_id))}</span>${(disp[i.pessoa_id] || {})[k] === 'n' ? '<span class="ja"> · já não pode</span>' : ''}
       ${i.pessoa_id === myId ? `<span class="ideia-acoes"><button type="button" class="linkbtn mini" data-ideia-editar="${id}" data-k="${k}">editar</button><button type="button" class="linkbtn mini" data-ideia-apagar="${id}">apagar</button></span>` : ''}</div>`;
   }).join('');
