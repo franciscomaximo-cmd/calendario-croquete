@@ -80,8 +80,8 @@ function chave(){
 function ideiaFormHtml(k){
   const r = ideiaRascunho, id = 'ideia-' + k;
   return `<form class="ideia-form" data-k="${k}">
-    <label for="${id}-t">O quê?</label><input type="text" id="${id}-t" name="texto" maxlength="80" required value="${esc(r.texto)}" placeholder="ex.: croquetes e imperiais" autocomplete="off" enterkeyhint="next">
-    <label for="${id}-o">Onde? (opcional)</label><input type="text" id="${id}-o" name="onde" maxlength="60" value="${esc(r.onde)}" placeholder="ex.: Cervejaria do Largo" autocomplete="off" enterkeyhint="done">
+    <label for="${id}-t">O quê?</label><input type="text" id="${id}-t" name="texto" maxlength="80" required value="${esc(r.texto)}" placeholder="ex.: beber minis e comer bananas" autocomplete="off" enterkeyhint="next">
+    <label for="${id}-o">Onde? (opcional)</label><input type="text" id="${id}-o" name="onde" maxlength="60" value="${esc(r.onde)}" placeholder="ex.: junto à linha férrea" autocomplete="off" enterkeyhint="done">
     <div class="botoes"><button type="submit">Guardar</button><button type="button" class="linkbtn" data-ideia-cancelar="${k}">Cancelar</button></div></form>`;
 }
 // topo = é o melhor dia: as ideias ficam abertas e sem "Fechar"
